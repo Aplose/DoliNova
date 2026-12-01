@@ -5,7 +5,7 @@
 | **Projet** | DoliNova — nouvelle expérience utilisateur pour Dolibarr |
 | **Maître d'ouvrage** | Aplose (Olivier Andrade Sanchez) |
 | **Licence** | GPL-3.0-or-later, dépôt public `github.com/Aplose/DoliNova` |
-| **Version du document** | 0.1 — brouillon de travail (1er décembre 2026) |
+| **Version du document** | 0.2 — décisions du 1er décembre 2026 intégrées |
 | **Dolibarr de référence** | 24.0.x (dernière stable : 24.0.4 du 25/11/2026), compatibilité anticipée 25.0 |
 
 ## Sommaire

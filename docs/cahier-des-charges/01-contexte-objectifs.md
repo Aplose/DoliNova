@@ -27,7 +27,7 @@ Aplose édite déjà des modules Dolibarr à interface Angular (dont DoliPhotos 
 - **Utilisateurs finaux** des TPE/PME (personas Aplose : micro-entrepreneuse, artisan BTP, organisme de formation…) qui utilisent Dolibarr au bureau et sur le terrain.
 - **Administrateurs** de l'instance (paramétrage modules, champs, thèmes, appareils).
 - **Intégrateurs et éditeurs de modules** (Aplose, partenaires, communauté) qui veulent offrir une interface moderne à leurs modules.
-- **Hébergeurs** : Ma Gestion Cloud en premier lieu, et toute instance Dolibarr auto-hébergée.
+- **Hébergeurs** : toute instance Dolibarr 24+ (auto-hébergée ou hébergée) ; Ma Gestion Cloud dans un second temps (pas de déploiement MGC au démarrage).
 
 ## 1.5 Hors périmètre (v1)
 

@@ -6,10 +6,10 @@ DoliNova vit entre trois cycles de version indépendants : **Dolibarr** (2 versi
 
 | ID | Exigence |
 |---|---|
-| UPD-01 | Version minimale supportée au lancement : **Dolibarr 24.0** (dernière stable : 24.0.4 du 25/11/2026). Politique : la version stable courante et la précédente (N et N-1), déclarées dans `$this->need_dolibarr_version`. |
+| UPD-01 | Version minimale supportée au lancement : **Dolibarr 24.0 et supérieures uniquement** (dernière stable : 24.0.4 du 25/11/2026 ; décision du 01/12/2026), déclarée dans `$this->need_dolibarr_version`. Aucune version antérieure à 24 ne sera prise en charge. Par la suite : la version stable courante et la précédente (N et N-1), sans jamais redescendre sous 24. |
 | UPD-02 | Toute dépendance à une API PHP interne de Dolibarr passe par une **couche de compatibilité** (`dolibarr/compat/`) : une interface, une implémentation par version majeure quand le comportement diffère (signatures de méthodes, noms de champs, renommages de classes). Le reste du code ne connaît que l'interface. |
 | UPD-03 | Les descripteurs complémentaires des objets du cœur (§4.1) sont versionnés par version Dolibarr. |
-| UPD-04 | La CI DOIT exécuter la suite de tests d'intégration contre Dolibarr N-1, N et la branche `develop` (actuellement la future 25.0), chaque semaine et à chaque modification. Une casse sur `develop` ouvre automatiquement une issue : on corrige **avant** la sortie officielle. |
+| UPD-04 | La CI DOIT exécuter la suite de tests d'intégration contre Dolibarr 24 (puis N-1 et N dès la sortie de la 25) et la branche `develop` (actuellement la future 25.0), chaque semaine et à chaque modification. Une casse sur `develop` ouvre automatiquement une issue : on corrige **avant** la sortie officielle. |
 | UPD-05 | Après une mise à jour de Dolibarr, DoliNova DOIT détecter le changement de version, invalider les caches de métadonnées et signaler les champs nouveaux/disparus dans le concepteur d'écrans. |
 | UPD-06 | Si la version de Dolibarr est hors de la plage supportée, DoliNova DOIT basculer en mode dégradé (vue classique) avec un message à l'administrateur, plutôt que de risquer des écritures incorrectes. |
 
@@ -20,7 +20,7 @@ DoliNova vit entre trois cycles de version indépendants : **Dolibarr** (2 versi
 | UPD-10 | Versionnement sémantique (`MAJEUR.MINEUR.CORRECTIF`), `CHANGELOG.md` tenu à jour, notes de version en français et en anglais. |
 | UPD-11 | Migrations SQL via les mécanismes standard des modules Dolibarr (scripts par version, exécutés à la réactivation / mise à jour). |
 | UPD-12 | Migrations des données JSON (layouts, thèmes, manifestes) avec numéro de schéma et migrateurs successifs. |
-| UPD-13 | Compatible avec la mise à jour automatique des modules sur Ma Gestion Cloud. |
+| UPD-13 | Compatible avec la mise à jour automatique des modules sur Ma Gestion Cloud (pour un déploiement MGC ultérieur). |
 
 ## 10.3 Application (PWA)
 

@@ -55,7 +55,7 @@ Structure d'une opération :
 | OFF-21 | À la synchronisation, le serveur crée l'objet, renvoie l'`id` et la `ref` Dolibarr ; le client remplace partout l'identifiant temporaire (références dans les autres objets, outbox, URLs ouvertes) grâce à la table de correspondance (`dolinova_idmap` côté serveur, miroir côté client). |
 | OFF-22 | **Conformité** : les objets dont la numérotation définitive a une valeur légale (factures, avoirs…) restent en **brouillon** tant qu'ils sont hors ligne. Leur validation (attribution du numéro définitif chronologique) n'est possible qu'en ligne. Hors ligne, l'action « Valider » est mise en file et exécutée à la synchro, après confirmation de l'utilisateur si le montant a été recalculé par le serveur. |
 | OFF-23 | Les codes générés à la création (code client/fournisseur, ref produit automatique…) suivent la même logique : provisoires localement, définitifs à la synchro. |
-| OFF-24 | Les montants affichés hors ligne sont calculés localement (même algorithme de taxes que Dolibarr, porté en TypeScript et testé contre le serveur) et signalés « estimés » jusqu'à la synchro. |
+| OFF-24 | Les montants affichés hors ligne sont calculés localement avec un périmètre **complet** (décidé le 01/12/2026) : taxes (TVA, taxes locales), remises ligne et globales, multi-devises (dernier taux connu), unités. Même algorithme que Dolibarr, porté en TypeScript et testé contre le serveur ; montants signalés « estimés » jusqu'à la synchro. |
 
 ## 5.5 Conflits
 

@@ -25,7 +25,7 @@ Propositions à arbitrer, classées par valeur perçue pour l'utilisateur.
 
 ## Écosystème Aplose
 
-13. **Pont DoliPhotos** : bouton photo sur toute fiche, galerie dans l'onglet Documents.
+13. **Pont DoliPhotos** : bouton photo sur toute fiche, galerie dans l'onglet Documents (sans appairage commun, cf. Q13).
 14. **Pont DoliPocket** (scan de tickets → notes de frais / factures fournisseurs) comme action de création rapide.
 15. **Profils métier prêts à l'emploi** (layouts + profils hors ligne + thème) importables en un clic : Formation, BTP, Véto, Ferme… alignés sur les offres métier MGC.
 16. **Marque blanche** pour les partenaires (réseau Aplose).

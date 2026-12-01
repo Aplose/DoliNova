@@ -31,7 +31,7 @@ Fonctionnement constaté dans DoliPhotos (`class/invite.class.php`, `class/devic
 | SEC-12 | Un appareil inactif depuis N jours (paramétrable) est révoqué automatiquement ; les invitations expirées sont purgées. |
 | SEC-13 | Le gateway appareil applique **exactement** les droits de l'utilisateur rattaché (`$user->hasRight()`), sur le même registre d’actions que le mode session. Un administrateur PEUT restreindre l'appairage à certains groupes et limiter les actions disponibles en mode appareil. |
 | SEC-14 | Le code d'appairage en clair n'est conservé que le temps de l'affichage (DoliPhotos le garde jusqu'à utilisation pour l'écran Invitations : à remplacer par un affichage unique à la création). |
-| SEC-15 | Les briques d'invitation/appairage DEVRAIENT être factorisées dans une bibliothèque commune Aplose (PHP + Angular) utilisée par DoliPhotos, DoliPocket et DoliNova, pour qu'un seul appairage serve à toutes les apps d'un même utilisateur. |
+| SEC-15 | (Décidé le 01/12/2026.) DoliNova a son **propre appairage** (tables `dolinova_invite` / `dolinova_device`, en-tête `X-DoliNova-Token`) ; DoliPhotos et DoliPocket restent inchangés. Le code reprend le principe de DoliPhotos sans dépendance entre modules. |
 | SEC-16 | Limitation du nombre de tentatives de code d'appairage par IP (anti force brute sur 6 chiffres). |
 
 ## 6.3 Déverrouillage local

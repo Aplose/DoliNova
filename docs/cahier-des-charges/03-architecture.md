@@ -70,7 +70,7 @@ Familles d'actions :
 | ID | Exigence |
 |---|---|
 | ARC-20 | Angular, dernière version majeure stable au démarrage, composants standalone, signals, détection de changement zoneless. |
-| ARC-21 | Bibliothèque UI : Angular Material 3 + CDK (même cadence de version qu'Angular, migrations `ng update` officielles). Toute personnalisation passe par des design tokens (chapitre 7). |
+| ARC-21 | Bibliothèque UI (décidé le 01/12/2026) : Angular Material 3 + CDK, comme DoliPhotos (même cadence de version qu'Angular, migrations `ng update` officielles). Toute personnalisation passe par des design tokens (chapitre 7). |
 | ARC-22 | Routage dynamique : les routes `/:module/:element/list|:id|new` sont générées à partir des métadonnées ; les écrans spécifiques (natifs ou fournis par une extension) surchargent les écrans génériques. |
 | ARC-23 | Stockage local : Dexie (IndexedDB) ; le moteur de synchronisation tourne dans un Web Worker pour ne jamais bloquer l'interface. |
 | ARC-24 | Service Worker Angular (`@angular/service-worker`) ou Workbox : cache de l'app shell, des traductions, de l'aide, stratégie *stale-while-revalidate* pour les métadonnées. |

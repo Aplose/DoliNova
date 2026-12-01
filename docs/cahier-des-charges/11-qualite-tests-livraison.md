@@ -28,6 +28,9 @@
 
 ## 11.4 Livraison et diffusion
 
-- Dépôt public `github.com/Aplose/DoliNova`.
-- Diffusion du zip : releases GitHub, boutique Ma Gestion Cloud, Dolistore quand la validation des modules reprendra.
-- Instance de démonstration publique (données fictives, réinitialisée chaque nuit).
+Décisions du 01/12/2026 :
+
+- **Licence** : GPL-3.0-or-later pour tout le dépôt (module, app, SDK d'extension), conformément aux règles Dolibarr pour les modules (œuvre dérivée de Dolibarr GPL v3+).
+- **Démarrage** : diffusion **uniquement sur GitHub** (`github.com/Aplose/DoliNova`, releases avec le zip du module). Pas de déploiement sur Ma Gestion Cloud dans un premier temps.
+- **Modèle** : libre (code public) mais **payant sur Dolistore** pour le zip prêt à installer, dès que la validation des modules par l'association Dolibarr aura repris.
+- Pas d'instance de démonstration publique (décidé le 01/12/2026) : captures d'écran et vidéos dans la documentation.

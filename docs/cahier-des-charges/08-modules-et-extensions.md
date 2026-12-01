@@ -24,7 +24,7 @@ Le catalogue est versionné (hash) ; le client le recharge quand le hash change.
 | MOD-01 | Un module Aplose existant (DoliPhotos, DoliScribe, DoliCarbon, TrainingManagement, DoliFarm, DoliQMS, CadKwote…) DOIT être utilisable au niveau 0 sans aucune modification. |
 | MOD-02 | Les niveaux 1 à 3 sont **purement additifs** : le module continue de fonctionner à l'identique dans l'interface classique et sur un Dolibarr sans DoliNova. |
 | MOD-03 | Le choix des Web Components (et non d'une fédération de modules Angular) découple les versions : une extension compilée avec Angular N continue de fonctionner quand DoliNova passe à Angular N+1. |
-| MOD-04 | Un **SDK d'extension** (`@aplose/dolinova-sdk`, npm, GPL/LGPL à décider) DOIT exposer un contrat stable et versionné : `session`, `data` (lecture/écriture via l'outbox), `ui` (notifications, dialogues, navigation), `theme`, `i18n`. |
+| MOD-04 | Un **SDK d'extension** (`@aplose/dolinova-sdk`, npm, GPL-3.0-or-later) DOIT exposer un contrat stable et versionné : `session`, `data` (lecture/écriture via l'outbox), `ui` (notifications, dialogues, navigation), `theme`, `i18n`. |
 | MOD-05 | Un manifeste ou une extension incompatible avec la version installée DOIT être désactivé proprement (repli au niveau 0) avec un message dans l'administration, jamais casser l'app. |
 
 Exemple de manifeste (niveau 1) :
@@ -59,7 +59,7 @@ Exemple de manifeste (niveau 1) :
 | ID | Exigence |
 |---|---|
 | MOD-20 | Une fois le module activé et l'option « Interface DoliNova par défaut » cochée, la connexion et la page d'accueil DOIVENT mener à l'app. |
-| MOD-21 | Les pages classiques qui ont un équivalent DoliNova DOIVENT rediriger vers celui-ci (table de correspondance `URL classique → route DoliNova`, ex. `/societe/card.php?socid=12 → /app/societe/12`), afin que les liens des emails, notifications et PDF continuent de fonctionner. Mécanisme à valider au lot 0 (hook de page ou script injecté via `module_parts['js']`). |
+| MOD-21 | (Décidé le 01/12/2026.) Les pages classiques qui ont un équivalent DoliNova DOIVENT rediriger vers celui-ci (table de correspondance `URL classique → route DoliNova`, ex. `/societe/card.php?socid=12 → /app/societe/12`), afin que les liens des emails, notifications et PDF continuent de fonctionner. Mécanisme à valider au lot 0 (hook de page ou script injecté via `module_parts['js']`). |
 | MOD-22 | Droit spécifique « Accéder à l'interface classique » : les utilisateurs sans ce droit ne voient jamais l'interface classique hors vue intégrée ; les administrateurs gardent un interrupteur « Mode classique ». |
 | MOD-23 | Désactiver le module DoliNova DOIT rendre immédiatement l'interface classique intacte (aucune modification de fichiers du cœur). |
 

@@ -5,14 +5,16 @@
 | # | Question | Pistes | Statut |
 |---|---|---|---|
 | Q1 | Nom définitif du projet | DoliNova | Décidé (01/12/2026) |
-| Q2 | Versions Dolibarr supportées au lancement : 24 seule, ou 23 + 24 ? | Base MGC actuelle à vérifier | Ouvert |
+| Q2 | Versions Dolibarr supportées au lancement | Dolibarr 24 et versions supérieures uniquement | Décidé (01/12/2026) |
 | Q3 | Réutilisation du code de NewDoli ? | Rien n'est repris ; dépôt archivé | Décidé (01/12/2026) |
 | Q4 | Mécanisme exact d'appairage de DoliPhotos | Documenté au §6.2 ; factorisation en bibliothèque commune à planifier (SEC-15) | Décidé (01/12/2026) |
-| Q5 | Bibliothèque UI : Angular Material 3 (proposé) ou alternative (PrimeNG, Spartan + Tailwind) | Critère n° 1 : facilité des mises à jour | Ouvert |
-| Q6 | Licence du SDK d'extension : GPL (comme le module) ou LGPL (pour permettre des extensions propriétaires) | Impact sur les modules Aplose vendus | Ouvert |
+| Q5 | Bibliothèque UI | Angular Material 3 + CDK (comme DoliPhotos) | Décidé (01/12/2026) |
+| Q6 | Licence du SDK d'extension | **GPL-3.0-or-later**, comme le module. Règles Dolibarr : un module est une œuvre dérivée de Dolibarr (GPL v3+) et doit être sous GPL ou une licence OSI compatible GPL v3+ ; Dolistore applique la même règle et distribue sous GPL v3+ un module sans licence indiquée. Une licence plus permissive pour le SDK n'apporterait donc rien aux modules (y compris les modules Aplose vendus, eux aussi GPL-compatibles). | Décidé (01/12/2026) |
 | Q7 | Licence du contenu du wiki Dolibarr pour la base de connaissances embarquée (DOC-05) | Vérifier auprès de l'association Dolibarr | Ouvert |
-| Q8 | Usage du préfixe « Doli » : vérifier la politique de marque de l'association Dolibarr | Préfixe courant dans l'écosystème | Ouvert |
-| Q9 | Activation par défaut sur Ma Gestion Cloud (Essentiel, offres métier, Premium) ? | Bêta sur instances volontaires d'abord | Ouvert |
-| Q10 | Modèle de diffusion : module gratuit et libre ; valeur commerciale via les modules Aplose, les profils métier et l'hébergement MGC ? | | Ouvert |
-| Q11 | Mécanisme de redirection des pages classiques (MOD-21) : hook PHP vs script injecté | Décidé au lot 0 | Ouvert |
-| Q12 | Périmètre exact des calculs locaux hors ligne (OFF-24) : taxes simples seulement, ou aussi remises, multi-devises, unités ? | | Ouvert |
+| Q8 | Usage du préfixe « Doli » | Autorisé : les règles de marque Dolibarr acceptent un nom où « Dolibarr » n'est utilisé que partiellement et complété d'autres syllabes dans le même mot (exemples officiels : DoliDroid, DoliSale, DoliCloud). Mention « Dolibarr is a trademark of the Dolibarr association » conservée dans le README. | Décidé (01/12/2026) |
+| Q9 | Déploiement sur Ma Gestion Cloud | Pas de déploiement MGC au démarrage : le module est disponible **uniquement sur GitHub** pour commencer | Décidé (01/12/2026) |
+| Q10 | Modèle de diffusion | **Libre (code public GPL sur GitHub) mais payant sur Dolistore** (zip prêt à installer). Dolistore : publication quand la validation des modules par l'association aura repris. | Décidé (01/12/2026) |
+| Q11 | Pages classiques quand DoliNova est actif | **Redirection vers DoliNova** de toute page qui a un équivalent ; les autres s'ouvrent dans la vue classique intégrée. Mécanisme technique (hook PHP ou script injecté) choisi au lot 0. | Décidé (01/12/2026) |
+| Q12 | Périmètre des calculs locaux hors ligne (OFF-24) | **Complet** : taxes, remises ligne et globales, multi-devises, unités | Décidé (01/12/2026) |
+| Q13 | Appairage commun avec DoliPhotos / DoliPocket ? | **Non** : appairage propre à DoliNova (DoliPhotos reste inchangé) | Décidé (01/12/2026) |
+| Q14 | Instance de démonstration publique ? | **Non** | Décidé (01/12/2026) |
