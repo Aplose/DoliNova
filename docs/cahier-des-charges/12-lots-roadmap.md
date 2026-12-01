@@ -9,6 +9,6 @@
 | **4 — Opérations** | Projets/tâches/temps, tickets, interventions, stocks, expéditions, achats, notes de frais, congés, GED, contrats. | Couverture priorité 2 (§2.3). |
 | **5 — Administration** | Modules (activation, dépendances, configuration générée), extrafields, utilisateurs/groupes/droits, masquage de l'interface classique, marque blanche. | OBJ-02 atteint pour un utilisateur standard. |
 | **6 — Écosystème** | Manifeste v1, SDK d'extension, intégration des modules Aplose (DoliPhotos, DoliPocket, TrainingManagement…), documentation développeur. | Trois modules Aplose intégrés en niveau 1 ou 3 sans modifier leur code existant. |
-| **7 — Diffusion** | Guides utilisateur/admin, site de documentation, release 1.0 sur GitHub, publication payante sur Dolistore (selon reprise des validations). | Release 1.0 publiée. |
+| **7 — Diffusion** | Guides utilisateur/admin, site de documentation (aide embarquée hors périmètre pour l'instant), release 1.0 sur GitHub, publication payante sur Dolistore (selon reprise des validations). | Release 1.0 publiée. |
 
 Chaque lot se termine par une release taguée et une démo.

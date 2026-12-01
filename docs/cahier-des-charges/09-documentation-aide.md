@@ -1,6 +1,9 @@
 # 9. Documentation et aide en ligne
 
-## 9.1 Aide contextuelle basée sur la base de connaissances Dolibarr
+## 9.1 Aide embarquée — reportée
+
+> **Décision du 01/12/2026** : aucune page du wiki Dolibarr n'est reprise dans l'aide embarquée. La conception de l'aide embarquée est **mise en attente** ; les exigences ci-dessous sont conservées pour mémoire et seront revues plus tard.
+
 
 | ID | Exigence |
 |---|---|
@@ -8,7 +11,7 @@
 | DOC-02 | La langue de l'aide suit celle de l'utilisateur, avec repli sur l'anglais. |
 | DOC-03 | Les pages d'aide consultées DOIVENT être mises en cache pour une lecture hors ligne. |
 | DOC-04 | L'aide par champ DOIT reprendre l'attribut `help` des `$fields` et des extrafields, puis la surcharge du layout. |
-| DOC-05 | Une **base de connaissances embarquée** (Markdown, livrée avec le module) DEVRAIT reprendre et adapter les pages utiles du wiki Dolibarr aux écrans DoliNova. Préalable : vérifier la licence du contenu du wiki Dolibarr et créditer les auteurs. |
+| DOC-05 | ~~Reprise des pages du wiki Dolibarr~~ — **abandonné** (01/12/2026) : l'aide embarquée ne reprend pas de contenu du wiki Dolibarr. |
 | DOC-06 | Les éditeurs de modules PEUVENT fournir leur aide (lien ou Markdown) via le manifeste. |
 
 ## 9.2 Documentation du projet (dépôt GitHub)
