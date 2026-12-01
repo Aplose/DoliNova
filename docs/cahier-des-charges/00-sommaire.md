@@ -1,0 +1,34 @@
+# Cahier des charges — DoliNova
+
+| | |
+|---|---|
+| **Projet** | DoliNova — nouvelle expérience utilisateur pour Dolibarr |
+| **Maître d'ouvrage** | Aplose (Olivier Andrade Sanchez) |
+| **Licence** | GPL-3.0-or-later, dépôt public `github.com/Aplose/DoliNova` |
+| **Version du document** | 0.1 — brouillon de travail (1er décembre 2026) |
+| **Dolibarr de référence** | 24.0.x (dernière stable : 24.0.4 du 25/11/2026), compatibilité anticipée 25.0 |
+
+## Sommaire
+
+1. [Contexte et objectifs](01-contexte-objectifs.md)
+2. [Périmètre fonctionnel](02-perimetre-fonctionnel.md)
+3. [Architecture technique](03-architecture.md)
+4. [Moteur de métadonnées, champs et écrans](04-metadonnees-champs-ecrans.md)
+5. [Hors ligne, file d'attente et synchronisation](05-hors-ligne-synchronisation.md)
+6. [Authentification, appairage et sécurité](06-authentification-appairage-securite.md)
+7. [Thèmes, responsive et accessibilité](07-themes-ux-accessibilite.md)
+8. [Gestion des modules et intégration des modules Aplose](08-modules-et-extensions.md)
+9. [Documentation et aide en ligne](09-documentation-aide.md)
+10. [Mises à jour et compatibilité](10-mises-a-jour-compatibilite.md)
+11. [Qualité, tests et livraison](11-qualite-tests-livraison.md)
+12. [Découpage en lots](12-lots-roadmap.md)
+13. [Idées complémentaires](13-idees-complementaires.md)
+14. [Questions ouvertes](14-questions-ouvertes.md)
+
+Décisions d'architecture : [../adr/](../adr/)
+
+## Conventions
+
+- **DOIT** : exigence obligatoire. **DEVRAIT** : recommandé. **PEUT** : optionnel.
+- Chaque exigence porte un identifiant (`ARC-01`, `OFF-03`…) pour être reprise dans les issues GitHub.
+- « Gateway » désigne les points d'entrée AJAX du module (`/custom/dolinova/ajax/…`), à distinguer de l'API REST de Dolibarr que DoliNova n'utilise jamais.

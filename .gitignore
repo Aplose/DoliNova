@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.angular/
+module/dolinova/app/
+*.zip
+.DS_Store
+.idea/
+.vscode/
