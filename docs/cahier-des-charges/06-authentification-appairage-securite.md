@@ -28,11 +28,11 @@ Fonctionnement constaté dans DoliPhotos (`class/invite.class.php`, `class/devic
 |---|---|
 | SEC-10 | Écran « Appareils » : nom, utilisateur, plateforme, date d'appairage, dernière synchro, dernière IP, version de l'app ; révocation en un clic. Comme dans DoliPhotos, **la révocation est réservée à l'administrateur** (le téléphone peut seulement oublier son jeton localement). |
 | SEC-11 | À la révocation, le prochain contact de l'appareil renvoie `DEVICE_REVOKED` : la PWA propose d'exporter les opérations non envoyées puis efface les données locales. |
-| SEC-12 | Un appareil inactif depuis N jours (paramétrable) est révoqué automatiquement ; les invitations expirées sont purgées. |
+| SEC-12 | Un appareil inactif depuis `DOLINOVA_DEVICE_INACTIVITY_DAYS` jours (défaut **90**) est révoqué automatiquement ; les invitations expirées sont purgées. Validité d'une invitation : `DOLINOVA_INVITE_VALIDITY_DAYS` (défaut **7**). |
 | SEC-13 | Le gateway appareil applique **exactement** les droits de l'utilisateur rattaché (`$user->hasRight()`), sur le même registre d’actions que le mode session. Un administrateur PEUT restreindre l'appairage à certains groupes et limiter les actions disponibles en mode appareil. |
 | SEC-14 | Le code d'appairage en clair n'est conservé que le temps de l'affichage (DoliPhotos le garde jusqu'à utilisation pour l'écran Invitations : à remplacer par un affichage unique à la création). |
 | SEC-15 | (Décidé le 01/12/2026.) DoliNova a son **propre appairage** (tables `dolinova_invite` / `dolinova_device`, en-tête `X-DoliNova-Token`) ; DoliPhotos et DoliPocket restent inchangés. Le code reprend le principe de DoliPhotos sans dépendance entre modules. |
-| SEC-16 | Limitation du nombre de tentatives de code d'appairage par IP (anti force brute sur 6 chiffres). |
+| SEC-16 | Limitation des tentatives de code d'appairage par IP : `DOLINOVA_PAIRING_MAX_ATTEMPTS` (défaut **10**) par période de `DOLINOVA_PAIRING_ATTEMPT_WINDOW` secondes (défaut **900**), puis `RATE_LIMITED`. |
 
 ## 6.3 Déverrouillage local
 

@@ -33,6 +33,9 @@ angular/    Angular PWA source; `ng build` outputs into dolibarr/app/browser/
 docs/       Project documentation
   cahier-des-charges/   Full functional & technical specification (FR)
   adr/                  Architecture Decision Records
+  specifications/       Detailed, normative specs (gateway contract, SQL, module descriptor, lot 0)
+  registre-proxys.md    Business logic taken from Dolibarr pages
+schemas/    JSON schemas (module manifest)
 ```
 
 `dolibarr/` never depends on `angular/` sources, only on its build output; `angular/` only talks to `dolibarr/` through the versioned gateway contract.

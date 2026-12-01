@@ -5,7 +5,7 @@
 | **Projet** | DoliNova — nouvelle expérience utilisateur pour Dolibarr |
 | **Maître d'ouvrage** | Aplose (Olivier Andrade Sanchez) |
 | **Licence** | GPL-3.0-or-later, dépôt public `github.com/Aplose/DoliNova` |
-| **Version du document** | 0.2 — décisions du 1er décembre 2026 intégrées |
+| **Version du document** | 0.3 — spécifications détaillées du lot 0 ajoutées (1er décembre 2026) |
 | **Dolibarr de référence** | 24.0.x (dernière stable : 24.0.4 du 25/11/2026), compatibilité anticipée 25.0 |
 
 ## Sommaire
@@ -26,6 +26,18 @@
 14. [Questions ouvertes](14-questions-ouvertes.md)
 
 Décisions d'architecture : [../adr/](../adr/)
+
+## Spécifications détaillées (normatives pour le développement)
+
+1. [Contrat du gateway](../specifications/01-contrat-gateway.md)
+2. [Modèle de données](../specifications/02-modele-donnees.md)
+3. [Descripteur du module](../specifications/03-descripteur-module.md)
+4. [Descripteurs des objets du cœur](../specifications/04-descripteurs-coeur.md)
+5. [Lot 0 — tâches et critères d'acceptation](../specifications/05-lot-0.md)
+
+Annexes : [registre des logiques reprises des pages Dolibarr](../registre-proxys.md), [schéma JSON du manifeste](../../schemas/manifest-v1.json).
+
+En cas de divergence, les spécifications détaillées priment sur le cahier des charges.
 
 ## Conventions
 

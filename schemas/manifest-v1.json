@@ -1,0 +1,119 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/Aplose/DoliNova/main/schemas/manifest-v1.json",
+  "title": "DoliNova module manifest v1",
+  "description": "Optional file dolinova.manifest.json placed at the root of a Dolibarr module (level 1 integration). Purely additive: the module works identically without DoliNova.",
+  "type": "object",
+  "required": ["module", "minDoliNova"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "type": "string" },
+    "module": { "type": "string", "pattern": "^[a-z0-9_]+$", "description": "Module directory name (htdocs/custom/<module>)." },
+    "minDoliNova": { "type": "string", "pattern": "^\\d+\\.\\d+(\\.\\d+)?$" },
+    "maxDoliNova": { "type": "string", "pattern": "^\\d+\\.\\d+(\\.\\d+)?$" },
+    "icon": { "type": "string", "description": "Material Symbols icon name for the module menu." },
+    "objects": {
+      "type": "object",
+      "description": "Keyed by Dolibarr element name of the module's objects.",
+      "additionalProperties": { "$ref": "#/$defs/object" }
+    },
+    "attachTo": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Core elements on which the module adds a tab or an action (e.g. societe, projet)."
+    },
+    "help": { "$ref": "#/$defs/i18nUrl" },
+    "webComponents": {
+      "type": "array",
+      "description": "Level 3 custom screens.",
+      "items": {
+        "type": "object",
+        "required": ["tag", "script", "route"],
+        "additionalProperties": false,
+        "properties": {
+          "tag": { "type": "string", "pattern": "^[a-z][a-z0-9]*-[a-z0-9-]+$" },
+          "script": { "type": "string", "description": "Path relative to the module root, e.g. dolinova/doliphotos-gallery.js" },
+          "route": { "type": "string", "description": "DoliNova route, e.g. /doliphotos/gallery" },
+          "sdk": { "type": "string", "description": "Required SDK semver range, e.g. ^1.0" }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "i18nUrl": {
+      "type": "object",
+      "description": "Keyed by language code (fr, en, fr_FR...).",
+      "additionalProperties": { "type": "string", "format": "uri" }
+    },
+    "object": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "icon": { "type": "string" },
+        "label": { "type": "string", "description": "Translation key." },
+        "views": {
+          "type": "array",
+          "items": { "enum": ["list", "cards", "grid", "kanban", "calendar", "map"] }
+        },
+        "kanban": {
+          "type": "object",
+          "required": ["field"],
+          "properties": { "field": { "type": "string" }, "order": { "type": "array", "items": {} } }
+        },
+        "calendar": {
+          "type": "object",
+          "required": ["start"],
+          "properties": { "start": { "type": "string" }, "end": { "type": "string" } }
+        },
+        "searchFields": { "type": "array", "items": { "type": "string" } },
+        "sections": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["key", "label"],
+            "properties": { "key": { "type": "string" }, "label": { "type": "string" }, "position": { "type": "integer" } }
+          }
+        },
+        "fields": {
+          "type": "object",
+          "description": "Overrides of $fields attributes, same keys as core descriptors (see docs/specifications/04-descripteurs-coeur.md).",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "section": { "type": "string" },
+              "widget": { "type": "string" },
+              "contexts": { "type": "string" },
+              "required": { "type": "integer", "enum": [0, 1] },
+              "width": { "type": "integer", "minimum": 1, "maximum": 12 }
+            }
+          }
+        },
+        "actions": {
+          "type": "array",
+          "description": "Workflow buttons mapped to gateway actions (level 2).",
+          "items": {
+            "type": "object",
+            "required": ["key", "label", "action"],
+            "properties": {
+              "key": { "type": "string" },
+              "label": { "type": "string" },
+              "icon": { "type": "string" },
+              "action": { "type": "string", "description": "Gateway action name, e.g. doliphotos.attach" },
+              "right": { "type": "array", "items": { "type": "string" }, "minItems": 2, "maxItems": 3 },
+              "offline": { "type": "boolean", "default": false }
+            }
+          }
+        },
+        "offline": {
+          "type": "object",
+          "properties": {
+            "allowed": { "type": "boolean" },
+            "defaultProfile": { "type": "string" },
+            "files": { "type": "boolean" }
+          }
+        },
+        "help": { "$ref": "#/$defs/i18nUrl" }
+      }
+    }
+  }
+}

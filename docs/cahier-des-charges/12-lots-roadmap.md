@@ -12,3 +12,5 @@
 | **7 — Diffusion** | Guides utilisateur/admin, site de documentation (aide embarquée hors périmètre pour l'instant), release 1.0 sur GitHub, publication payante sur Dolistore (selon reprise des validations). | Release 1.0 publiée. |
 
 Chaque lot se termine par une release taguée et une démo.
+
+Le lot 0 est spécifié en détail (tâches et critères d'acceptation) dans [../specifications/05-lot-0.md](../specifications/05-lot-0.md). Les lots suivants seront détaillés de la même façon à la fin du lot précédent.
