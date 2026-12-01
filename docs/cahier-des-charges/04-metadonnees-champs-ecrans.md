@@ -5,7 +5,7 @@
 L'écran d'un objet est calculé par superposition de couches, de la plus générale à la plus spécifique :
 
 1. **Schéma Dolibarr** : tableau `$fields` de la classe (type, libellé, `visible`, `enabled`, `notnull`, `position`, `default`, `arrayofkeyval`, liens `integer:Societe:...`, `css`, `help`…). Toutes les classes générées par ModuleBuilder le fournissent ; les classes historiques du cœur le fournissent partiellement.
-2. **Descripteurs DoliNova du cœur** : pour les objets historiques dont `$fields` est incomplet (Societe, Facture, Propal, Commande, Product…), DoliNova embarque un descripteur complémentaire (`module/dolinova/descriptors/core/*.php`) versionné par version Dolibarr.
+2. **Descripteurs DoliNova du cœur** : pour les objets historiques dont `$fields` est incomplet (Societe, Facture, Propal, Commande, Product…), DoliNova embarque un descripteur complémentaire (`dolibarr/descriptors/core/*.php`) versionné par version Dolibarr.
 3. **Extrafields** : lus via `ExtraFields::fetch_name_optionals_label()` ; leurs attributs (type, obligatoire, visibilité liste/fiche, condition d'affichage, position) sont respectés.
 4. **Manifeste optionnel d'un module** (chapitre 8) : sections, onglets, vues kanban, actions, icônes.
 5. **Layout entité** défini par l'administrateur.

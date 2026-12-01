@@ -1,7 +1,7 @@
 node_modules/
 dist/
 .angular/
-module/dolinova/app/
+dolibarr/app/browser/
 *.zip
 .DS_Store
 .idea/

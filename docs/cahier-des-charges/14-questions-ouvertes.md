@@ -4,10 +4,10 @@
 
 | # | Question | Pistes | Statut |
 |---|---|---|---|
-| Q1 | Nom définitif du projet | DoliNova (proposé) / DoliAir / DoliOne | À valider |
+| Q1 | Nom définitif du projet | DoliNova | Décidé (01/12/2026) |
 | Q2 | Versions Dolibarr supportées au lancement : 24 seule, ou 23 + 24 ? | Base MGC actuelle à vérifier | Ouvert |
-| Q3 | Réutilisation du code de NewDoli (Angular 20, Dexie) ? | Reprendre les briques non liées à l'API (connectivité, Dexie, PWA), archiver le dépôt | Ouvert |
-| Q4 | Mécanisme exact d'appairage de DoliPhotos : à documenter pour le factoriser (SEC-14) | Extraire une bibliothèque commune | Ouvert |
+| Q3 | Réutilisation du code de NewDoli ? | Rien n'est repris ; dépôt archivé | Décidé (01/12/2026) |
+| Q4 | Mécanisme exact d'appairage de DoliPhotos | Documenté au §6.2 ; factorisation en bibliothèque commune à planifier (SEC-15) | Décidé (01/12/2026) |
 | Q5 | Bibliothèque UI : Angular Material 3 (proposé) ou alternative (PrimeNG, Spartan + Tailwind) | Critère n° 1 : facilité des mises à jour | Ouvert |
 | Q6 | Licence du SDK d'extension : GPL (comme le module) ou LGPL (pour permettre des extensions propriétaires) | Impact sur les modules Aplose vendus | Ouvert |
 | Q7 | Licence du contenu du wiki Dolibarr pour la base de connaissances embarquée (DOC-05) | Vérifier auprès de l'association Dolibarr | Ouvert |

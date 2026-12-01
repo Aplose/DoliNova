@@ -24,13 +24,18 @@
 
 ## Repository layout
 
+The repository keeps three independent parts:
+
 ```
-docs/
+dolibarr/   Dolibarr module = content of htdocs/custom/dolinova/
+            (descriptor, AJAX gateway, device endpoint, SQL, compat layer, admin)
+angular/    Angular PWA source; `ng build` outputs into dolibarr/app/browser/
+docs/       Project documentation
   cahier-des-charges/   Full functional & technical specification (FR)
   adr/                  Architecture Decision Records
-module/dolinova/        Dolibarr module (PHP: descriptor, AJAX gateway, SQL, admin)
-app/                    Angular PWA source (built into module/dolinova/app/)
 ```
+
+`dolibarr/` never depends on `angular/` sources, only on its build output; `angular/` only talks to `dolibarr/` through the versioned gateway contract.
 
 ## Documentation
 

@@ -4,7 +4,7 @@
 
 Dolibarr est un ERP/CRM libre complet, mais son interface PHP historique (pages `card.php` / `list.php`, rechargement complet à chaque action) est perçue comme datée, peu adaptée au mobile et inutilisable sans connexion.
 
-Aplose édite déjà des modules Dolibarr à interface Angular (dont DoliPhotos : PWA, hors ligne, appairage du téléphone). Une première tentative, **NewDoli** (dépôt `Aplose/NewDoli`, Angular 20 + Dexie), passait par l'API REST de Dolibarr ; ce choix est abandonné (voir [ADR-0001](../adr/0001-pas-d-api-rest.md)) au profit d'une passerelle AJAX same-origin.
+Aplose édite déjà des modules Dolibarr à interface Angular (dont DoliPhotos : PWA, hors ligne, appairage du téléphone). Une première tentative, **NewDoli** (dépôt `Aplose/NewDoli`, Angular 20 + Dexie), passait par l'API REST de Dolibarr ; ce choix est abandonné (voir [ADR-0001](../adr/0001-pas-d-api-rest.md)) au profit d'une passerelle AJAX same-origin. NewDoli est archivé et aucun code n'en est repris.
 
 ## 1.2 Vision
 
