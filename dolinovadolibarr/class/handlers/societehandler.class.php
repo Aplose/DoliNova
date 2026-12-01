@@ -141,7 +141,7 @@ class DoliNovaSocieteHandler extends DoliNovaObjectHandler
 
 		$this->svc->requireRight($this->descriptor, 'update');
 		$object = $this->svc->fetchVisible($this->descriptor, $id);
-		$this->checkConflict($object, $baseTms);
+		$this->checkConflict($object, $baseTms, $values, (isset($req['params']['baseValues']) && is_array($req['params']['baseValues'])) ? $req['params']['baseValues'] : null);
 
 		// S1
 		if (array_key_exists('nom', $values) && trim((string) $values['nom']) === '') {

@@ -132,9 +132,12 @@ DoliNovaDashKpiTiersProspects=Prospects
 DoliNovaDashKpiTiersSuppliers=Fournisseurs
 DoliNovaDashKpiContactsTotal=Contacts
 DoliNovaDashKpiContactsOrphan=Contacts sans tiers
+DoliNovaDashKpiInvoicesUnpaid=Factures impayées
+DoliNovaDashKpiTurnoverMonth=CA du mois (HT)
 DoliNovaDashChartTiersByType=Tiers par type
 DoliNovaDashChartTiersMonthly=Créations de tiers (12 mois)
 DoliNovaDashChartContactsMonthly=Créations de contacts (12 mois)
+DoliNovaDashChartTurnoverMonthly=Chiffre d'affaires HT (12 mois)
 
 # Users / groups / permissions
 DoliNovaErrUserSelfDisable=Vous ne pouvez pas désactiver votre propre compte

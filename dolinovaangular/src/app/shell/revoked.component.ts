@@ -1,12 +1,13 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { AppDb } from '../core/db';
+import { GatewayService } from '../core/gateway.service';
 import { OutboxService } from '../core/outbox.service';
 import { APP_DB } from '../core/tokens';
 import { TranslatePipe } from '../i18n/i18n.service';
 
-/** DEVICE_REVOKED: offer the export of pending operations, then wipe local data (CA-34). */
+/** DEVICE_REVOKED / remote wipe: export pending ops, then erase local data (CA-34 / Lot 3). */
 @Component({
   selector: 'dn-revoked',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -15,8 +16,8 @@ import { TranslatePipe } from '../i18n/i18n.service';
     <div class="overlay" role="alertdialog" aria-modal="true">
       <div class="panel">
         <mat-icon class="big">phonelink_erase</mat-icon>
-        <h2>{{ 'revoked.title' | t }}</h2>
-        <p>{{ 'revoked.text' | t }}</p>
+        <h2>{{ (keepPairing() ? 'wipe.title' : 'revoked.title') | t }}</h2>
+        <p>{{ (keepPairing() ? 'wipe.text' : 'revoked.text') | t }}</p>
         <div class="actions">
           <button mat-stroked-button type="button" (click)="export()">
             <mat-icon>download</mat-icon> {{ 'revoked.export' | t }}
@@ -60,8 +61,11 @@ import { TranslatePipe } from '../i18n/i18n.service';
   `,
 })
 export class RevokedComponent {
+  readonly keepPairing = input(false);
+
   private readonly db: AppDb = inject(APP_DB);
   private readonly outbox = inject(OutboxService);
+  private readonly gateway = inject(GatewayService);
 
   async export(): Promise<void> {
     const json = await this.outbox.exportJson();
@@ -74,7 +78,14 @@ export class RevokedComponent {
   }
 
   async wipe(): Promise<void> {
-    await this.db.wipe();
+    if (this.keepPairing()) {
+      try {
+        await this.gateway.call({ action: 'device.wipeAck' });
+      } catch {
+        /* still wipe locally */
+      }
+    }
+    await this.db.wipe(this.keepPairing());
     if ('caches' in window) {
       for (const k of await caches.keys()) {
         if (k.startsWith('dolinova-')) {
@@ -82,8 +93,13 @@ export class RevokedComponent {
         }
       }
     }
-    // Back to the pairing screen with a clean state.
-    location.hash = '#/pair';
+    this.gateway.remoteWipe.set(false);
+    this.gateway.deviceRevoked.set(false);
+    if (this.keepPairing()) {
+      location.hash = '#/';
+    } else {
+      location.hash = '#/pair';
+    }
     location.reload();
   }
 }

@@ -38,6 +38,7 @@ import { ThemeService } from './core/theme.service';
 import { I18nService, TranslatePipe } from './i18n/i18n.service';
 import { LoginDialogComponent } from './shell/login-dialog.component';
 import { RevokedComponent } from './shell/revoked.component';
+import { SearchDialogComponent } from './shell/search-dialog.component';
 import { APP_VERSION } from './version';
 
 @Component({
@@ -281,6 +282,13 @@ export class App {
     afterNextRender(() => {
       this.theme.init();
       this.iconColorizer.init();
+      const onKey = (ev: KeyboardEvent) => {
+        if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'k') {
+          ev.preventDefault();
+          this.openSearch();
+        }
+      };
+      window.addEventListener('keydown', onKey);
     }, { injector: this.injector });
     effect(() => {
       const expired = this.gateway.sessionExpired();
@@ -391,6 +399,13 @@ export class App {
 
   dismissSessionBanner(): void {
     this.gateway.clearSessionExpired();
+  }
+
+  openSearch(): void {
+    this.dialog.open(SearchDialogComponent, {
+      width: '560px',
+      autoFocus: 'input',
+    });
   }
 
   private async openLogin(): Promise<void> {

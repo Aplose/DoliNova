@@ -35,6 +35,11 @@ abstract class DoliNovaObjectHandler
 	public static $handlers = array(
 		'societe' => array('class' => 'DoliNovaSocieteHandler', 'file' => '/dolinova/class/handlers/societehandler.class.php'),
 		'contact' => array('class' => 'DoliNovaContactHandler', 'file' => '/dolinova/class/handlers/contacthandler.class.php'),
+		'product' => array('class' => 'DoliNovaProductHandler', 'file' => '/dolinova/class/handlers/producthandler.class.php'),
+		'propal' => array('class' => 'DoliNovaPropalHandler', 'file' => '/dolinova/class/handlers/commercialdochandler.class.php'),
+		'commande' => array('class' => 'DoliNovaCommandeHandler', 'file' => '/dolinova/class/handlers/commercialdochandler.class.php'),
+		'facture' => array('class' => 'DoliNovaFactureHandler', 'file' => '/dolinova/class/handlers/commercialdochandler.class.php'),
+		'action' => array('class' => 'DoliNovaActionHandler', 'file' => '/dolinova/class/handlers/actionhandler.class.php'),
 	);
 
 	/** @var DoliNovaObjectService */
@@ -111,26 +116,78 @@ abstract class DoliNovaObjectHandler
 
 	/**
 	 * Optimistic concurrency check (OFF-31): CONFLICT when the server version changed since baseTms.
+	 * With baseValues, non-overlapping field changes are auto-merged (update proceeds).
 	 *
-	 * @param CommonObject $object  Object being updated
-	 * @param int|null     $baseTms Client base time
+	 * @param CommonObject         $object     Object being updated
+	 * @param int|null             $baseTms    Client base time
+	 * @param array                $values     Fields the client wants to write
+	 * @param array|null           $baseValues Snapshot of those fields at baseTms (optional)
 	 * @return void
 	 * @throws DoliNovaException CONFLICT with data.server and data.changedFields
 	 */
-	protected function checkConflict($object, $baseTms)
+	protected function checkConflict($object, $baseTms, array $values = array(), $baseValues = null)
 	{
 		if ($baseTms === null) {
 			return;
 		}
 		$current = $this->svc->currentTms($this->descriptor, $object->id);
-		if ($current !== null && (int) $current !== (int) $baseTms) {
-			list($server, $readonly) = $this->svc->serializeObject($this->descriptor, $object);
-			throw new DoliNovaException('CONFLICT', $this->langs->transnoentitiesnoconv('DoliNovaErrConflict'), null, null, array(
-				'server' => $server,
-				'readonly' => $readonly,
-				'changedFields' => array(), // Dolibarr does not keep a per field history
-			));
+		if ($current === null || (int) $current === (int) $baseTms) {
+			return;
 		}
+		list($server, $readonly) = $this->svc->serializeObject($this->descriptor, $object);
+
+		$overlapping = array();
+		if (is_array($baseValues) && !empty($baseValues)) {
+			foreach ($values as $field => $mine) {
+				if (!is_string($field) || $field === '') {
+					continue;
+				}
+				$base = array_key_exists($field, $baseValues) ? $baseValues[$field] : null;
+				$srv = array_key_exists($field, $server) ? $server[$field] : null;
+				if ($this->conflictSameValue($srv, $base)) {
+					continue; // server unchanged → client-only change, auto-merge
+				}
+				if ($this->conflictSameValue($mine, $srv)) {
+					continue; // already matches server
+				}
+				if (!$this->conflictSameValue($mine, $base)) {
+					$overlapping[] = $field;
+				}
+			}
+			if (empty($overlapping)) {
+				return; // OFF-31 auto-merge
+			}
+		}
+
+		throw new DoliNovaException('CONFLICT', $this->langs->transnoentitiesnoconv('DoliNovaErrConflict'), null, null, array(
+			'server' => $server,
+			'readonly' => $readonly,
+			'changedFields' => $overlapping,
+		));
+	}
+
+	/**
+	 * Loose equality for conflict field comparison (null/'' and numeric strings).
+	 *
+	 * @param mixed $a
+	 * @param mixed $b
+	 * @return bool
+	 */
+	protected function conflictSameValue($a, $b)
+	{
+		if ($a === '' || $a === false) {
+			$a = null;
+		}
+		if ($b === '' || $b === false) {
+			$b = null;
+		}
+		if ($a === null && $b === null) {
+			return true;
+		}
+		if (is_numeric($a) && is_numeric($b)) {
+			return (float) $a === (float) $b;
+		}
+		return (string) $a === (string) $b;
 	}
 
 	/**

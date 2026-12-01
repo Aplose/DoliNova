@@ -145,6 +145,22 @@ class DoliNovaObjectService
 			} elseif (!$this->descriptors->hasRight($descriptor, 'seeAll')) {
 				$sql .= " AND (".$a.".fk_soc IS NULL OR EXISTS (SELECT sc.fk_soc FROM ".$this->db->prefix()."societe_commerciaux as sc WHERE sc.fk_soc = ".$a.".fk_soc AND sc.fk_user = ".((int) $this->user->id)."))";
 			}
+		} elseif ($element === 'product') {
+			// Entity scope only (product/list.php); no sales-rep filter on products.
+		} elseif (in_array($element, array('propal', 'commande', 'facture'), true)) {
+			// Same commercial visibility as list.php: restrict to assigned third parties.
+			$socid = !empty($this->user->socid) ? (int) $this->user->socid : 0;
+			if ($socid > 0) {
+				$sql .= " AND ".$a.".fk_soc = ".$socid;
+			} elseif (!$this->descriptors->hasRight($descriptor, 'seeAll')) {
+				$sql .= " AND EXISTS (SELECT sc.fk_soc FROM ".$this->db->prefix()."societe_commerciaux as sc WHERE sc.fk_soc = ".$a.".fk_soc AND sc.fk_user = ".((int) $this->user->id).")";
+			}
+		} elseif ($element === 'action') {
+			// Agenda: my events unless allactions.read.
+			if (!$this->descriptors->hasRight($descriptor, 'seeAll')) {
+				$sql .= " AND (".$a.".fk_user_action = ".((int) $this->user->id);
+				$sql .= " OR EXISTS (SELECT ua.fk_actioncomm FROM ".$this->db->prefix()."actioncomm_resources as ua WHERE ua.fk_actioncomm = ".$a.".id AND ua.element_type = 'user' AND ua.fk_element = ".((int) $this->user->id)."))";
+			}
 		}
 		return $sql;
 	}
@@ -156,10 +172,23 @@ class DoliNovaObjectService
 	 * @param int   $id         Row id
 	 * @return bool
 	 */
+	/**
+	 * Primary key column (usually rowid; actioncomm uses id).
+	 *
+	 * @param array $descriptor Descriptor
+	 * @return string
+	 */
+	public function idColumn(array $descriptor)
+	{
+		$col = isset($descriptor['idField']) ? (string) $descriptor['idField'] : 'rowid';
+		return preg_replace('/[^a-zA-Z0-9_]/', '', $col) ?: 'rowid';
+	}
+
 	public function isVisible(array $descriptor, $id)
 	{
 		$table = $this->tableOf($descriptor);
-		$sql = "SELECT s.rowid FROM ".$this->db->prefix().$table." as s WHERE s.rowid = ".((int) $id).$this->visibilityWhere($descriptor, 's');
+		$idCol = $this->idColumn($descriptor);
+		$sql = "SELECT s.".$idCol." FROM ".$this->db->prefix().$table." as s WHERE s.".$idCol." = ".((int) $id).$this->visibilityWhere($descriptor, 's');
 		$res = $this->db->query($sql);
 		return $res && $this->db->num_rows($res) > 0;
 	}
@@ -292,7 +321,8 @@ class DoliNovaObjectService
 	public function currentTms(array $descriptor, $id)
 	{
 		$table = $this->tableOf($descriptor);
-		$res = $this->db->query("SELECT tms FROM ".$this->db->prefix().$table." WHERE rowid = ".((int) $id));
+		$idCol = $this->idColumn($descriptor);
+		$res = $this->db->query("SELECT tms FROM ".$this->db->prefix().$table." WHERE ".$idCol." = ".((int) $id));
 		if ($res && ($obj = $this->db->fetch_object($res)) && !empty($obj->tms)) {
 			return (int) $this->db->jdate($obj->tms);
 		}
@@ -310,8 +340,9 @@ class DoliNovaObjectService
 	{
 		$coreFields = $this->compat->getFields($object);
 		$columns = array();
-		foreach (array('rowid', 'tms', 'datec', 'entity') as $technical) {
-			if (isset($coreFields[$technical])) {
+		$idCol = $this->idColumn($descriptor);
+		foreach (array($idCol, 'rowid', 'tms', 'datec', 'entity') as $technical) {
+			if (isset($coreFields[$technical]) && !in_array($technical, $columns, true)) {
 				$columns[] = $technical;
 			}
 		}
@@ -395,8 +426,9 @@ class DoliNovaObjectService
 	{
 		$table = $this->compat->getTableName($object);
 		$columns = $this->readColumns($descriptor, $object);
+		$idCol = $this->idColumn($descriptor);
 		$sql = "SELECT s.".implode(', s.', array_map(array($this, 'safeColumn'), $columns));
-		$sql .= " FROM ".$this->db->prefix().$table." as s WHERE s.rowid = ".((int) $object->id);
+		$sql .= " FROM ".$this->db->prefix().$table." as s WHERE s.".$idCol." = ".((int) $object->id);
 		$res = $this->db->query($sql);
 		if (!$res || !($row = $this->db->fetch_object($res))) {
 			throw new DoliNovaException('NOT_FOUND', $this->langs->transnoentitiesnoconv('DoliNovaErrNotFound'));
@@ -404,6 +436,10 @@ class DoliNovaObjectService
 		$out = array();
 		foreach ($columns as $column) {
 			$out[$column] = $this->castValue($this->columnType($object, $column), $row->$column);
+		}
+		// Normalize primary key as rowid for the Angular client contract.
+		if (!isset($out['rowid']) && isset($out[$idCol])) {
+			$out['rowid'] = $out[$idCol];
 		}
 		if (isset($out['tms'])) {
 			$out['tms'] = dolinova_iso($this->db->jdate($row->tms));

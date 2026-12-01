@@ -73,7 +73,7 @@ export class EntityDetailComponent {
   private readonly snack = inject(MatSnackBar);
   private readonly i18n = inject(I18nService);
 
-  readonly element: string = this.route.snapshot.data['element'];
+  readonly element: string = (this.route.snapshot.data['element'] as string | undefined) ?? this.route.snapshot.paramMap.get('element') ?? '';
   readonly isNew: boolean = this.route.snapshot.data['mode'] === 'new';
 
   private readonly params = toSignal(this.route.paramMap);
@@ -101,11 +101,18 @@ export class EntityDetailComponent {
       const label = this.meta.catalog()?.objects.find((o) => o.element === this.element)?.label ?? this.element;
       return this.i18n.t('obj.newTitle', { label });
     }
-    if (this.element === 'contact') {
-      const name = [rec?.data['firstname'], rec?.data['lastname']].filter(Boolean).join(' ');
-      return name || String(rec?.tmpRef ?? this.id() ?? '');
+    const titleFields = this.cardSchema()?.object?.titleFields ?? this.formSchema()?.object?.titleFields ?? [];
+    if (titleFields.length && rec) {
+      const parts = titleFields.map((k) => rec.data[k]).filter((v) => v !== null && v !== undefined && String(v).trim() !== '');
+      if (parts.length) {
+        return parts.map(String).join(' ');
+      }
     }
-    return String(rec?.data['nom'] ?? rec?.data['label'] ?? rec?.tmpRef ?? this.id() ?? '');
+    const ref = this.cardSchema()?.object?.refField ?? this.formSchema()?.object?.refField;
+    if (ref && rec?.data[ref]) {
+      return String(rec.data[ref]);
+    }
+    return String(rec?.data['nom'] ?? rec?.data['label'] ?? rec?.data['ref'] ?? rec?.tmpRef ?? this.id() ?? '');
   });
 
   readonly subtitle = computed(() => {
@@ -116,11 +123,25 @@ export class EntityDetailComponent {
     if (rec.tmpRef) {
       return rec.tmpRef;
     }
-    if (this.element === 'contact') {
-      return String(rec.data['poste'] ?? rec.data['email'] ?? '');
+    const titleFields = new Set(this.cardSchema()?.object?.titleFields ?? this.formSchema()?.object?.titleFields ?? []);
+    const ref = this.cardSchema()?.object?.refField ?? this.formSchema()?.object?.refField;
+    for (const key of titleFields) {
+      if (key === ref) {
+        continue;
+      }
+      const v = rec.data[key];
+      if (v !== null && v !== undefined && String(v).trim() !== '') {
+        return String(v);
+      }
+    }
+    if (ref && titleFields.size && !titleFields.has(ref) && rec.data[ref]) {
+      return String(rec.data[ref]);
     }
     const code = rec.data['code_client'];
-    return isAutoCode('code_client', code) ? this.i18n.t('obj.autoCode') : String(code ?? '');
+    if (code !== null && code !== undefined && code !== '') {
+      return isAutoCode('code_client', code) ? this.i18n.t('obj.autoCode') : String(code);
+    }
+    return String(rec.data['poste'] ?? rec.data['email'] ?? '');
   });
 
   /** Show linked contacts/addresses on a third-party card. */

@@ -86,6 +86,36 @@ class DoliNovaCompatV24 implements DoliNovaCompatInterface
 				'index' => 1,
 			);
 		}
+		// Commercial docs store status as fk_statut while the object uses ->status.
+		if (in_array($element, array('propal', 'commande', 'facture'), true) && !isset($fields['fk_statut'])) {
+			$fields['fk_statut'] = array(
+				'type' => 'integer',
+				'label' => 'Status',
+				'enabled' => 1,
+				'visible' => 1,
+				'position' => 1000,
+				'notnull' => 1,
+				'default' => 0,
+			);
+		}
+		// Product::$fields omits commercial columns still used by card.php / create().
+		if ($element === 'product') {
+			$inject = array(
+				'fk_product_type' => array('type' => 'integer', 'label' => 'Type', 'enabled' => 1, 'visible' => 1, 'position' => 20, 'notnull' => 1, 'default' => 0),
+				'description' => array('type' => 'text', 'label' => 'Description', 'enabled' => 1, 'visible' => 1, 'position' => 40),
+				'price' => array('type' => 'double(24,8)', 'label' => 'Price', 'enabled' => 1, 'visible' => 1, 'position' => 50),
+				'price_ttc' => array('type' => 'double(24,8)', 'label' => 'PriceTTC', 'enabled' => 1, 'visible' => -1, 'position' => 51),
+				'price_base_type' => array('type' => 'varchar(3)', 'label' => 'PriceBase', 'enabled' => 1, 'visible' => 1, 'position' => 52, 'default' => 'HT'),
+				'tva_tx' => array('type' => 'double(7,4)', 'label' => 'VAT', 'enabled' => 1, 'visible' => 1, 'position' => 55),
+				'tosell' => array('type' => 'integer', 'label' => 'Status', 'enabled' => 1, 'visible' => 1, 'position' => 1000, 'notnull' => 1, 'default' => 1),
+				'tobuy' => array('type' => 'integer', 'label' => 'StatusBuy', 'enabled' => 1, 'visible' => 1, 'position' => 1001, 'notnull' => 1, 'default' => 0),
+			);
+			foreach ($inject as $key => $def) {
+				if (!isset($fields[$key])) {
+					$fields[$key] = $def;
+				}
+			}
+		}
 		return $fields;
 	}
 

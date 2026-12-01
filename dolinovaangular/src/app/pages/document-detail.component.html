@@ -1,0 +1,166 @@
+<div class="dn-head">
+  <a mat-icon-button [routerLink]="['/', element]" [attr.aria-label]="'common.back' | t">
+    <mat-icon>arrow_back</mat-icon>
+  </a>
+  <div class="dn-titles">
+    <h1>{{ title() }}</h1>
+    @if (!isNew && header(); as h) {
+      <div class="dn-sub">
+        <span>{{ h['fk_soc'] ? ('doc.thirdParty' | t) : '' }}</span>
+        @if (!isDraft()) {
+          <span class="dn-badge">{{ 'doc.validated' | t }}</span>
+        }
+      </div>
+    }
+  </div>
+  @if (!isNew && !editingHeader()) {
+    <div class="dn-head-actions">
+      @if (canWrite() && isDraft()) {
+        <button mat-stroked-button type="button" (click)="startEditHeader()">
+          <mat-icon>edit</mat-icon>{{ 'common.edit' | t }}
+        </button>
+        <button mat-flat-button color="primary" type="button" [disabled]="busy()" (click)="validate()">
+          <mat-icon>check_circle</mat-icon>{{ 'doc.validate' | t }}
+        </button>
+      }
+      @if (canWrite() && convertTarget()) {
+        <button mat-stroked-button type="button" [disabled]="busy()" (click)="convert()">
+          <mat-icon>transform</mat-icon>{{ 'doc.convert' | t }}
+        </button>
+      }
+      <button mat-stroked-button type="button" [disabled]="busy()" (click)="buildPdf()">
+        <mat-icon>picture_as_pdf</mat-icon>{{ 'doc.pdf' | t }}
+      </button>
+      <button mat-stroked-button type="button" [disabled]="busy()" (click)="sendMail()">
+        <mat-icon>mail</mat-icon>{{ 'doc.sendMail' | t }}
+      </button>
+      @if (element === 'facture' && canWrite() && !isDraft()) {
+        <button mat-stroked-button type="button" [disabled]="busy()" (click)="addPayment()">
+          <mat-icon>payments</mat-icon>{{ 'doc.payment' | t }}
+        </button>
+      }
+    </div>
+  }
+</div>
+
+@if (loading()) {
+  <mat-progress-bar mode="indeterminate" />
+} @else {
+  @if (editingHeader() && formSchema(); as schema) {
+    <mat-card appearance="outlined" class="dn-block">
+      <mat-card-content>
+        <dn-entity-form
+          [schema]="schema"
+          [values]="formValues()"
+          [serverErrors]="serverErrors()"
+          [busy]="busy()"
+          (submitted)="saveHeader($event)"
+          (cancelled)="cancelHeader()"
+        />
+      </mat-card-content>
+    </mat-card>
+  } @else if (!isNew && header(); as h) {
+    <mat-card appearance="outlined" class="dn-block">
+      <mat-card-content>
+        <dl class="dn-dl">
+          <div class="dn-dl-row"><dt>{{ 'doc.ref' | t }}</dt><dd>{{ h['ref'] || ('common.none' | t) }}</dd></div>
+          <div class="dn-dl-row"><dt>{{ 'doc.amountHt' | t }}</dt><dd>{{ formatMoney(+h['total_ht'] || totals().total_ht) }}@if (totalsEstimated()) { <span class="dn-est">{{ 'doc.estimated' | t }}</span> }</dd></div>
+          <div class="dn-dl-row"><dt>{{ 'doc.amountTtc' | t }}</dt><dd>{{ formatMoney(+h['total_ttc'] || totals().total_ttc) }}@if (totalsEstimated()) { <span class="dn-est">{{ 'doc.estimated' | t }}</span> }</dd></div>
+        </dl>
+      </mat-card-content>
+    </mat-card>
+  }
+
+  @if (!isNew) {
+    <mat-card appearance="outlined" class="dn-block">
+      <mat-card-header>
+        <mat-card-title>{{ 'doc.lines' | t }}</mat-card-title>
+      </mat-card-header>
+      <mat-card-content>
+        <table mat-table [dataSource]="lines()" class="dn-lines">
+          <ng-container matColumnDef="label">
+            <th mat-header-cell *matHeaderCellDef>{{ 'doc.lineLabel' | t }}</th>
+            <td mat-cell *matCellDef="let row">
+              <div class="dn-line-label">{{ row.product_label || row.product_ref || row.desc }}</div>
+              @if (row.product_ref && row.product_label) {
+                <div class="dn-muted">{{ row.product_ref }}</div>
+              }
+            </td>
+          </ng-container>
+          <ng-container matColumnDef="qty">
+            <th mat-header-cell *matHeaderCellDef>{{ 'doc.qty' | t }}</th>
+            <td mat-cell *matCellDef="let row">{{ row.qty }}</td>
+          </ng-container>
+          <ng-container matColumnDef="subprice">
+            <th mat-header-cell *matHeaderCellDef>{{ 'doc.unitPrice' | t }}</th>
+            <td mat-cell *matCellDef="let row">{{ formatMoney(row.subprice) }}</td>
+          </ng-container>
+          <ng-container matColumnDef="tva_tx">
+            <th mat-header-cell *matHeaderCellDef>{{ 'doc.vat' | t }}</th>
+            <td mat-cell *matCellDef="let row">{{ row.tva_tx }}%</td>
+          </ng-container>
+          <ng-container matColumnDef="total_ht">
+            <th mat-header-cell *matHeaderCellDef>{{ 'doc.amountHt' | t }}</th>
+            <td mat-cell *matCellDef="let row">{{ formatMoney(row.total_ht) }}</td>
+          </ng-container>
+          <ng-container matColumnDef="actions">
+            <th mat-header-cell *matHeaderCellDef></th>
+            <td mat-cell *matCellDef="let row">
+              @if (canWrite() && isDraft()) {
+                <button mat-icon-button type="button" (click)="removeLine(row)" [attr.aria-label]="'common.delete' | t">
+                  <mat-icon>delete</mat-icon>
+                </button>
+              }
+            </td>
+          </ng-container>
+          <tr mat-header-row *matHeaderRowDef="columns"></tr>
+          <tr mat-row *matRowDef="let row; columns: columns"></tr>
+        </table>
+
+        @if (!lines().length) {
+          <p class="dn-empty">{{ 'doc.noLines' | t }}</p>
+        }
+
+        <div class="dn-totals">
+          <div><span>{{ 'doc.amountHt' | t }}</span><strong>{{ formatMoney(totals().total_ht) }}</strong></div>
+          <div><span>{{ 'doc.amountVat' | t }}</span><strong>{{ formatMoney(totals().total_tva) }}</strong></div>
+          <div><span>{{ 'doc.amountTtc' | t }}</span><strong>{{ formatMoney(totals().total_ttc) }}</strong></div>
+        </div>
+
+        @if (canWrite() && isDraft()) {
+          <div class="dn-add-line">
+            <mat-form-field appearance="outline" class="grow">
+              <mat-label>{{ 'doc.product' | t }}</mat-label>
+              <input
+                matInput
+                [ngModel]="productText()"
+                (ngModelChange)="onProductType($event)"
+                [matAutocomplete]="prodAuto"
+              />
+              <mat-autocomplete #prodAuto="matAutocomplete" (optionSelected)="selectProduct($event.option.value)">
+                @for (o of productOptions(); track o.value) {
+                  <mat-option [value]="o">{{ o.label }}</mat-option>
+                }
+              </mat-autocomplete>
+            </mat-form-field>
+            <mat-form-field appearance="outline" class="qty">
+              <mat-label>{{ 'doc.qty' | t }}</mat-label>
+              <input matInput type="number" [ngModel]="draftQty()" (ngModelChange)="draftQty.set(+$event || 0)" />
+            </mat-form-field>
+            <mat-form-field appearance="outline" class="price">
+              <mat-label>{{ 'doc.unitPrice' | t }}</mat-label>
+              <input matInput type="number" [ngModel]="draftPrice()" (ngModelChange)="draftPrice.set(+$event || 0)" />
+            </mat-form-field>
+            <mat-form-field appearance="outline" class="vat">
+              <mat-label>{{ 'doc.vat' | t }}</mat-label>
+              <input matInput type="number" [ngModel]="draftVat()" (ngModelChange)="draftVat.set(+$event || 0)" />
+            </mat-form-field>
+            <button mat-flat-button color="primary" type="button" [disabled]="busy()" (click)="addLine()">
+              <mat-icon>add</mat-icon>{{ 'doc.addLine' | t }}
+            </button>
+          </div>
+        }
+      </mat-card-content>
+    </mat-card>
+  }
+}

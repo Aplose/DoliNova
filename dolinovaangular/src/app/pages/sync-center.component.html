@@ -14,6 +14,18 @@
   }
 </p>
 
+@if (storage.estimate(); as est) {
+  <p class="dn-storage">
+    {{ 'sync.storage' | t: { used: formatBytes(est.usage), quota: formatBytes(est.quota) } }}
+    @if (est.persisted === false) {
+      <button mat-button type="button" (click)="persistStorage()">{{ 'sync.persistStorage' | t }}</button>
+    }
+    @if (est.ratio > 0.8) {
+      <button mat-button type="button" (click)="purgeStorage()">{{ 'sync.purgeStorage' | t }}</button>
+    }
+  </p>
+}
+
 @if (rows().length === 0) {
   <p class="dn-empty">{{ 'sync.empty' | t }}</p>
 }
@@ -56,6 +68,9 @@
                 <th></th>
                 <th>{{ 'sync.myVersion' | t }}</th>
                 <th>{{ 'sync.serverVersion' | t }}</th>
+                @if (r.status === 'conflict') {
+                  <th>{{ 'sync.mergePick' | t }}</th>
+                }
               </tr>
             </thead>
             <tbody>
@@ -64,6 +79,16 @@
                   <td>{{ d.field }}</td>
                   <td>{{ d.mine }}</td>
                   <td>{{ d.server }}</td>
+                  @if (r.status === 'conflict') {
+                    <td class="dn-pick">
+                      <button mat-button type="button" [class.active]="mergeChoice(r, d.field) === 'mine'" (click)="pickField(r, d.field, 'mine')">
+                        {{ 'sync.mine' | t }}
+                      </button>
+                      <button mat-button type="button" [class.active]="mergeChoice(r, d.field) === 'server'" (click)="pickField(r, d.field, 'server')">
+                        {{ 'sync.server' | t }}
+                      </button>
+                    </td>
+                  }
                 </tr>
               }
             </tbody>
@@ -73,7 +98,8 @@
       <mat-card-actions align="end">
         @if (r.status === 'conflict') {
           <button mat-stroked-button type="button" (click)="keepServer(r)">{{ 'sync.keepServer' | t }}</button>
-          <button mat-flat-button type="button" (click)="keepMine(r)">{{ 'sync.keepMine' | t }}</button>
+          <button mat-stroked-button type="button" (click)="keepMine(r)">{{ 'sync.keepMine' | t }}</button>
+          <button mat-flat-button type="button" [disabled]="!canApplyMerge(r)" (click)="applyMerge(r)">{{ 'sync.applyMerge' | t }}</button>
         } @else {
           @if (canFix(r)) {
             <button mat-stroked-button type="button" (click)="fix(r)">

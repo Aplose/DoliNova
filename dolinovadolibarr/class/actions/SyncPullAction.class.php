@@ -115,6 +115,7 @@ class DoliNovaSyncPullAction implements DoliNovaActionInterface
 		}
 		$profileDef = dolinova_sync_profile_default();
 		$elements = dolinova_sync_profile_filter_descriptors($profileDef, $elements);
+		$monthsRecent = isset($profileDef['monthsRecent']) ? (int) $profileDef['monthsRecent'] : 12;
 
 		$changes = array();
 		$remaining = $limit;
@@ -123,17 +124,20 @@ class DoliNovaSyncPullAction implements DoliNovaActionInterface
 			$d = $elements[$ei];
 			$object = $svc->newObject($d);
 			$table = $svc->compat->getTableName($object);
-			$sql = "SELECT s.rowid, s.tms FROM ".$db->prefix().$table." as s WHERE 1 = 1".$svc->visibilityWhere($d, 's');
-			if (!empty($d['offline']['defaultScope']) && strpos($d['offline']['defaultScope'], 'active') !== false && isset($svc->compat->getFields($object)['status'])) {
+			$idCol = $svc->idColumn($d);
+			$scope = dolinova_sync_profile_scope($profileDef, $d);
+			$sql = "SELECT s.".$svc->safeColumn($idCol)." as rowid, s.tms FROM ".$db->prefix().$table." as s WHERE 1 = 1".$svc->visibilityWhere($d, 's');
+			if (strpos($scope, 'active') !== false && isset($svc->compat->getFields($object)['status'])) {
 				$sql .= " AND s.status = 1";
 			}
+			$sql .= dolinova_sync_profile_scope_sql($db, $d, $scope, $monthsRecent, 's');
 			if ($since !== null) {
 				$sql .= " AND s.tms >= '".$db->idate($since - self::SINCE_MARGIN)."'";
 			}
 			if ($ei === (int) $cursor['e'] && $cursor['t'] !== null) {
-				$sql .= " AND (s.tms > '".$db->idate((int) $cursor['t'])."' OR (s.tms = '".$db->idate((int) $cursor['t'])."' AND s.rowid > ".((int) $cursor['i'])."))";
+				$sql .= " AND (s.tms > '".$db->idate((int) $cursor['t'])."' OR (s.tms = '".$db->idate((int) $cursor['t'])."' AND s.".$svc->safeColumn($idCol)." > ".((int) $cursor['i'])."))";
 			}
-			$sql .= " ORDER BY s.tms ASC, s.rowid ASC".$db->plimit($remaining + 1);
+			$sql .= " ORDER BY s.tms ASC, s.".$svc->safeColumn($idCol)." ASC".$db->plimit($remaining + 1);
 			$res = $db->query($sql);
 			if (!$res) {
 				dol_syslog(__METHOD__.' '.$db->lasterror(), LOG_ERR);

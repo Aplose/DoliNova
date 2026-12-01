@@ -35,6 +35,14 @@ const WRITE_ACTIONS = new Set([
   'object.create',
   'object.update',
   'object.delete',
+  'line.add',
+  'line.update',
+  'line.delete',
+  'workflow.validate',
+  'workflow.convert',
+  'workflow.builddoc',
+  'workflow.sendmail',
+  'workflow.addPayment',
   'session.logout',
   'entity.create',
   'entity.update',
@@ -61,7 +69,9 @@ const WRITE_ACTIONS = new Set([
   'sync.profileSet',
   'device.adminCreateInvite',
   'device.adminRevokeDevice',
+  'device.adminWipeDevice',
   'device.adminRevokeInvite',
+  'device.wipeAck',
 ]);
 
 /**
@@ -88,9 +98,13 @@ export class GatewayService {
   readonly sessionExpired = signal(false);
   readonly clientOutdated = signal(false);
   readonly deviceRevoked = signal(false);
+  /** Remote wipe requested while pairing stays valid (device.ping wipe=true). */
+  readonly remoteWipe = signal(false);
 
   /** True when pushes must not be attempted (nothing useful can happen until the user acts). */
-  readonly blocked = computed(() => this.clientOutdated() || this.deviceRevoked() || this.sessionExpired());
+  readonly blocked = computed(
+    () => this.clientOutdated() || this.deviceRevoked() || this.remoteWipe() || this.sessionExpired(),
+  );
 
   /** Performs a gateway call. Resolves with the envelope (ok or business error); rejects with GatewayTransportError. */
   async call<T = unknown>(opts: CallOptions): Promise<Envelope<T>> {

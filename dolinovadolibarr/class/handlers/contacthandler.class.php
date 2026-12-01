@@ -92,7 +92,7 @@ class DoliNovaContactHandler extends DoliNovaObjectHandler
 
 		$this->svc->requireRight($this->descriptor, 'update');
 		$object = $this->svc->fetchVisible($this->descriptor, $id);
-		$this->checkConflict($object, $baseTms);
+		$this->checkConflict($object, $baseTms, $values, (isset($req['params']['baseValues']) && is_array($req['params']['baseValues'])) ? $req['params']['baseValues'] : null);
 
 		if (array_key_exists('lastname', $values) && trim((string) $values['lastname']) === '') {
 			throw $this->invalid('lastname', $this->langs->transnoentitiesnoconv('Lastname'));

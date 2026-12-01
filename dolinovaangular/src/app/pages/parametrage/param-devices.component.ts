@@ -36,9 +36,14 @@ import { I18nService, TranslatePipe } from '../../i18n/i18n.service';
             <div class="meta">{{ d.user_login }} · {{ d.platform || '—' }} · {{ d.status }}</div>
           </div>
           @if (d.status === 'active') {
-            <button mat-stroked-button color="warn" type="button" (click)="revokeDevice(d.rowid)">
-              {{ 'param.devices.revoke' | t }}
-            </button>
+            <div class="dn-actions">
+              <button mat-stroked-button type="button" (click)="wipeDevice(d.rowid)">
+                {{ 'param.devices.wipe' | t }}
+              </button>
+              <button mat-stroked-button color="warn" type="button" (click)="revokeDevice(d.rowid)">
+                {{ 'param.devices.revoke' | t }}
+              </button>
+            </div>
           }
         </div>
       }
@@ -93,6 +98,12 @@ import { I18nService, TranslatePipe } from '../../i18n/i18n.service';
       font: var(--mat-sys-body-small);
       color: var(--mat-sys-on-surface-variant);
     }
+    .dn-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
   `,
 })
 export class ParamDevicesComponent {
@@ -138,6 +149,16 @@ export class ParamDevicesComponent {
     } finally {
       this.busy.set(false);
     }
+  }
+
+  async wipeDevice(id: number): Promise<void> {
+    const env = await this.gateway.call({ action: 'device.adminWipeDevice', params: { id } });
+    if (!env.ok) {
+      this.snack.open(env.errors?.[0]?.message || this.i18n.t('common.error'), undefined, { duration: 4000 });
+      return;
+    }
+    this.snack.open(this.i18n.t('param.devices.wipeQueued'), undefined, { duration: 2500 });
+    await this.reload();
   }
 
   async revokeDevice(id: number): Promise<void> {

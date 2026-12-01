@@ -20,9 +20,28 @@ class DoliNovaSyncProfileSetAction implements DoliNovaActionInterface {
 			$el = preg_replace('/[^a-z0-9_]/', '', strtolower((string) $el));
 			if ($el !== '') { $clean[] = $el; }
 		}
+		$scopes = array();
+		if (!empty($params['scopes']) && is_array($params['scopes'])) {
+			foreach ($params['scopes'] as $el => $scope) {
+				$el = preg_replace('/[^a-z0-9_]/', '', strtolower((string) $el));
+				$scope = preg_replace('/[^a-z0-9_]/', '', strtolower((string) $scope));
+				if ($el !== '' && $scope !== '') {
+					$scopes[$el] = $scope;
+				}
+			}
+		}
+		$months = isset($params['monthsRecent']) ? (int) $params['monthsRecent'] : 12;
+		if ($months < 1) {
+			$months = 1;
+		}
+		if ($months > 120) {
+			$months = 120;
+		}
 		$config = array(
 			'elements' => array_values(array_unique($clean)),
 			'activeOnly' => !isset($params['activeOnly']) || !empty($params['activeOnly']),
+			'monthsRecent' => $months,
+			'scopes' => $scopes,
 		);
 		$json = json_encode($config);
 		$res = dolibarr_set_const($db, 'DOLINOVA_SYNC_PROFILE_DEFAULT', $json, 'chaine', 0, 'DoliNova default sync profile', (int) $conf->entity);

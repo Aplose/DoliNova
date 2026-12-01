@@ -52,10 +52,10 @@ export class EntityListComponent {
   private readonly sync = inject(SyncService);
   private readonly i18n = inject(I18nService);
 
-  readonly element: string = this.route.snapshot.data['element'];
+  readonly element: string = (this.route.snapshot.data['element'] as string | undefined) ?? this.route.snapshot.paramMap.get('element') ?? '';
 
   readonly search = signal('');
-  readonly sortField = signal(this.element === 'contact' ? 'lastname' : 'nom');
+  readonly sortField = signal('ref');
   readonly sortDir = signal<'asc' | 'desc'>('asc');
   readonly pageIndex = signal(0);
   readonly pageSize = signal(24);
@@ -66,14 +66,15 @@ export class EntityListComponent {
 
   readonly catalogObject = computed(() => this.meta.catalog()?.objects.find((o) => o.element === this.element));
   readonly title = computed(() => this.catalogObject()?.label ?? this.element);
-  readonly avatarIcon = computed(() => this.catalogObject()?.icon || (this.element === 'contact' ? 'person' : 'groups'));
+  readonly avatarIcon = computed(() => this.catalogObject()?.icon || 'folder');
 
   /** Fields usable for sort / secondary card lines. */
   readonly sortFields = computed<SchemaField[]>(() => {
     const fields = (this.schema()?.fields ?? [])
       .filter((f) => f.visible !== false && !['textarea', 'html'].includes(widgetOf(f)))
       .sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
-    return fields.length ? fields : [{ key: 'nom', type: 'varchar', label: 'Name', position: 0 }];
+    const fallback = this.schema()?.object?.refField || 'ref';
+    return fields.length ? fields : [{ key: fallback, type: 'varchar', label: 'Ref', position: 0 }];
   });
 
   readonly canCreate = computed(() => {
@@ -88,11 +89,14 @@ export class EntityListComponent {
     void this.meta.getSchema(this.element, 'list').then((s) => {
       this.schema.set(s);
       const defSort = s.object?.listDefaults?.sort;
-      if (defSort?.[0] && this.sortField() === (this.element === 'contact' ? 'lastname' : 'nom')) {
+      const refField = s.object?.refField || 'ref';
+      if (defSort?.[0] && (this.sortField() === 'ref' || this.sortField() === refField)) {
         this.sortField.set(defSort[0]);
         if (defSort[1] === 'desc' || defSort[1] === 'asc') {
           this.sortDir.set(defSort[1]);
         }
+      } else if (this.sortField() === 'ref' && refField !== 'ref') {
+        this.sortField.set(refField);
       }
     });
 
@@ -160,29 +164,47 @@ export class EntityListComponent {
   }
 
   titleOf(row: ListRow): string {
-    if (this.element === 'contact') {
-      const name = [row.data['firstname'], row.data['lastname']].filter(Boolean).join(' ');
-      if (name) {
-        return name;
+    const titleFields = this.schema()?.object?.titleFields ?? [];
+    if (titleFields.length) {
+      const parts = titleFields.map((k) => row.data[k]).filter((v) => v !== null && v !== undefined && String(v).trim() !== '');
+      if (parts.length) {
+        return parts.map(String).join(' ');
       }
     }
-    return String(row.data['nom'] ?? row.data['label'] ?? row.tmpRef ?? row.id);
+    const ref = this.schema()?.object?.refField;
+    if (ref && row.data[ref]) {
+      return String(row.data[ref]);
+    }
+    return String(row.data['nom'] ?? row.data['label'] ?? row.data['ref'] ?? row.tmpRef ?? row.id);
   }
 
   subtitleOf(row: ListRow): string {
     if (row.tmpRef) {
       return row.tmpRef;
     }
-    if (this.element === 'contact') {
-      return String(row.data['poste'] ?? '');
+    const titleFields = new Set(this.schema()?.object?.titleFields ?? []);
+    const ref = this.schema()?.object?.refField;
+    // Prefer a secondary title field, then ref when title used something else, then common codes.
+    for (const key of titleFields) {
+      if (key === ref) {
+        continue;
+      }
+      const v = row.data[key];
+      if (v !== null && v !== undefined && String(v).trim() !== '') {
+        return String(v);
+      }
+    }
+    if (ref && titleFields.size && !titleFields.has(ref) && row.data[ref]) {
+      return String(row.data[ref]);
     }
     const code = row.data['code_client'];
     if (code !== null && code !== undefined && code !== '') {
       return isAutoCode('code_client', code) ? this.i18n.t('list.autoCode') : String(code);
     }
-    const client = this.sortFields().find((f) => f.key === 'client');
-    if (client) {
-      return this.displayValue(row, client);
+    for (const key of ['poste', 'email', 'label']) {
+      if (row.data[key] && !titleFields.has(key)) {
+        return String(row.data[key]);
+      }
     }
     return '';
   }

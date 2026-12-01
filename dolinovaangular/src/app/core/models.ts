@@ -155,6 +155,7 @@ export interface CatalogObject {
   label: string;
   icon: string;
   class: string;
+  document?: boolean;
   rights: { read: string; write: string; delete: string };
   offline: boolean;
 }

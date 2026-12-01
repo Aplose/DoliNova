@@ -73,10 +73,11 @@ class DoliNovaObjectListAction implements DoliNovaActionInterface
 		$limit = isset($params['limit']) ? (int) $params['limit'] : 50;
 		$limit = max(1, min(500, $limit));
 
-		// Columns to return
+		// Columns to return (normalize PK as rowid for the client contract)
+		$idCol = $svc->idColumn($descriptor);
 		$defaults = isset($descriptor['listDefaults']['columns']) ? $descriptor['listDefaults']['columns'] : array();
 		$wanted = (isset($params['fields']) && is_array($params['fields']) && !empty($params['fields'])) ? $params['fields'] : $defaults;
-		$columns = array('rowid');
+		$columns = array($idCol);
 		foreach ($wanted as $field) {
 			if (!is_string($field) || !in_array($field, $selectable, true)) {
 				throw new DoliNovaException('BAD_REQUEST', $langs->transnoentitiesnoconv('DoliNovaErrUnknownField', is_string($field) ? $field : '?'), 'fields');
@@ -129,7 +130,7 @@ class DoliNovaObjectListAction implements DoliNovaActionInterface
 			$dir = (isset($item['dir']) && strtolower((string) $item['dir']) === 'desc') ? 'DESC' : 'ASC';
 			$orders[] = "s.".$svc->safeColumn($item['field'])." ".$dir;
 		}
-		$orders[] = "s.rowid ASC";
+		$orders[] = "s.".$svc->safeColumn($idCol)." ASC";
 
 		// Total
 		$total = 0;
@@ -139,7 +140,19 @@ class DoliNovaObjectListAction implements DoliNovaActionInterface
 		}
 
 		// Page
-		$sql = "SELECT s.".implode(', s.', array_map(array($svc, 'safeColumn'), $columns));
+		$selectParts = array();
+		foreach ($columns as $column) {
+			$col = $svc->safeColumn($column);
+			if ($column === $idCol && $idCol !== 'rowid') {
+				$selectParts[] = "s.".$col." as rowid";
+			} else {
+				$selectParts[] = "s.".$col;
+			}
+		}
+		if ($idCol !== 'rowid' && !in_array('rowid', $columns, true)) {
+			// already aliased above
+		}
+		$sql = "SELECT ".implode(', ', $selectParts);
 		$sql .= " FROM ".$db->prefix().$table." as s".$where;
 		$sql .= " ORDER BY ".implode(', ', $orders);
 		$sql .= $db->plimit($limit, $page * $limit);
@@ -152,7 +165,11 @@ class DoliNovaObjectListAction implements DoliNovaActionInterface
 		while ($row = $db->fetch_object($res)) {
 			$item = array();
 			foreach ($columns as $column) {
-				$item[$column] = $svc->castValue($svc->columnType($object, $column), $row->$column);
+				$prop = ($column === $idCol && $idCol !== 'rowid') ? 'rowid' : $column;
+				$item[$column === $idCol ? 'rowid' : $column] = $svc->castValue($svc->columnType($object, $column), $row->$prop);
+				if ($column === $idCol && $idCol !== 'rowid') {
+					$item[$idCol] = $item['rowid'];
+				}
 			}
 			$items[] = $item;
 		}

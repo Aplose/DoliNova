@@ -26,6 +26,20 @@ export function serverId(obj: DolibarrObject): number | string {
   return (obj.rowid ?? obj.id) as number | string;
 }
 
+function sameConflictValue(a: unknown, b: unknown): boolean {
+  const na = a === '' || a === false ? null : a;
+  const nb = b === '' || b === false ? null : b;
+  if (na == null && nb == null) {
+    return true;
+  }
+  if (typeof na === 'number' || typeof nb === 'number' || (typeof na === 'string' && na !== '' && !isNaN(Number(na))) || (typeof nb === 'string' && nb !== '' && !isNaN(Number(nb)))) {
+    if (na != null && nb != null && !isNaN(Number(na)) && !isNaN(Number(nb))) {
+      return Number(na) === Number(nb);
+    }
+  }
+  return String(na) === String(nb);
+}
+
 /**
  * Pull (initial + differential), push of outbox batches, and replacement of local ids by the
  * definitive ids returned by the server (objects, outbox, idmap, open URL).
@@ -266,24 +280,23 @@ export class SyncService {
         return false;
       }
       case 'conflict': {
-        await this.setOp(op.opId, {
-          status: 'conflict',
-          lastError: r.errors?.[0] ?? { code: 'CONFLICT', message: '' },
-          server: (r.data?.['server'] as DolibarrObject | undefined) ?? null,
-          changedFields: (r.data?.['changedFields'] as string[] | undefined) ?? [],
-        });
-        return false;
+        return this.handleConflict(
+          op,
+          r.errors?.[0] ?? { code: 'CONFLICT', message: '' },
+          (r.data?.['server'] as DolibarrObject | undefined) ?? null,
+          (r.data?.['changedFields'] as string[] | undefined) ?? [],
+        );
       }
       case 'rejected':
       default: {
         const err = r.errors?.[0] ?? { code: 'DOLIBARR_ERROR', message: '' };
         if (err.code === 'CONFLICT') {
-          await this.setOp(op.opId, {
-            status: 'conflict',
-            lastError: err,
-            server: (r.data?.['server'] as DolibarrObject | undefined) ?? null,
-            changedFields: (r.data?.['changedFields'] as string[] | undefined) ?? [],
-          });
+          return this.handleConflict(
+            op,
+            err,
+            (r.data?.['server'] as DolibarrObject | undefined) ?? null,
+            (r.data?.['changedFields'] as string[] | undefined) ?? [],
+          );
         } else if (err.code === 'DEPENDENCY_PENDING') {
           await this.setOp(op.opId, { status: 'pending', nextAttemptAt: Date.now() + backoffMs(op.attempts) });
         } else {
@@ -340,6 +353,84 @@ export class SyncService {
   private async hasPendingOps(element: string, id: number | string): Promise<boolean> {
     const ops = await this.db.outbox.where('element').equals(element).toArray();
     return ops.some((o) => o.params['id'] === id || o.localId === id);
+  }
+
+  /**
+   * OFF-31: auto-merge when client/server field changes do not overlap; otherwise surface conflict.
+   * @returns true only when the op was fully resolved (rare — auto-merge requeues, so false).
+   */
+  private async handleConflict(
+    op: OutboxOp,
+    err: GatewayErrorItem,
+    server: DolibarrObject | null,
+    serverChangedFields: string[],
+  ): Promise<boolean> {
+    if (!server || op.action !== 'object.update') {
+      await this.setOp(op.opId, {
+        status: 'conflict',
+        lastError: err,
+        server,
+        changedFields: serverChangedFields,
+      });
+      return false;
+    }
+
+    const mine = (op.params['values'] ?? {}) as Record<string, unknown>;
+    const base = (op.params['baseValues'] ?? {}) as Record<string, unknown>;
+    const overlapping: string[] = [];
+    if (Object.keys(base).length) {
+      for (const field of Object.keys(mine)) {
+        const baseVal = field in base ? base[field] : null;
+        const srvVal = field in server ? (server as Record<string, unknown>)[field] : null;
+        if (sameConflictValue(srvVal, baseVal)) {
+          continue;
+        }
+        if (sameConflictValue(mine[field], srvVal)) {
+          continue;
+        }
+        if (!sameConflictValue(mine[field], baseVal)) {
+          overlapping.push(field);
+        }
+      }
+    } else if (serverChangedFields.length) {
+      overlapping.push(...serverChangedFields.filter((f) => f in mine));
+    } else {
+      overlapping.push(...Object.keys(mine));
+    }
+
+    if (overlapping.length === 0) {
+      // Auto-merge: rebase on server tms and retry (same as keepMine).
+      const tms = server.tms;
+      const params = { ...op.params };
+      if (tms) {
+        params['baseTms'] = tms;
+        const baseValues: Record<string, unknown> = { ...(params['baseValues'] ?? {}) };
+        for (const k of Object.keys(mine)) {
+          if (k in server) {
+            baseValues[k] = (server as Record<string, unknown>)[k];
+          }
+        }
+        params['baseValues'] = baseValues;
+      }
+      await this.setOp(op.opId, {
+        params,
+        status: 'pending',
+        attempts: 0,
+        nextAttemptAt: 0,
+        lastError: null,
+        server: null,
+        changedFields: [],
+      });
+      return false;
+    }
+
+    await this.setOp(op.opId, {
+      status: 'conflict',
+      lastError: err,
+      server,
+      changedFields: overlapping,
+    });
+    return false;
   }
 
   // --- localId replacement ---------------------------------------------------------------------

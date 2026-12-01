@@ -238,6 +238,39 @@ class DoliNovaDevice
 			return -1;
 		}
 		$this->status = 'revoked';
+		$this->wipe_pending = 1;
+		return 1;
+	}
+
+	/**
+	 * Request remote wipe of local data without revoking the pairing (OFF Lot 3).
+	 *
+	 * @return int
+	 */
+	public function requestWipe()
+	{
+		$sql = "UPDATE ".$this->db->prefix()."dolinova_device SET wipe_pending = 1 WHERE rowid = ".((int) $this->id);
+		if (!$this->db->query($sql)) {
+			$this->error = $this->db->lasterror();
+			return -1;
+		}
+		$this->wipe_pending = 1;
+		return 1;
+	}
+
+	/**
+	 * Acknowledge that the client wiped its local replica.
+	 *
+	 * @return int
+	 */
+	public function clearWipePending()
+	{
+		$sql = "UPDATE ".$this->db->prefix()."dolinova_device SET wipe_pending = 0 WHERE rowid = ".((int) $this->id);
+		if (!$this->db->query($sql)) {
+			$this->error = $this->db->lasterror();
+			return -1;
+		}
+		$this->wipe_pending = 0;
 		return 1;
 	}
 

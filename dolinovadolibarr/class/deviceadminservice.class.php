@@ -157,6 +157,33 @@ class DoliNovaDeviceAdminService
 	}
 
 	/**
+	 * Remote wipe request (keeps pairing; device must erase IndexedDB on next contact).
+	 *
+	 * @param int $rowid
+	 * @return array
+	 * @throws DoliNovaException
+	 */
+	public function wipeDevice($rowid)
+	{
+		global $conf;
+
+		if (!$this->canAccess()) {
+			throw new DoliNovaException('FORBIDDEN', $this->langs->transnoentitiesnoconv('DoliNovaErrForbidden'));
+		}
+		$device = new DoliNovaDevice($this->db);
+		if ($device->fetch((int) $rowid) <= 0 || (int) $device->entity !== (int) $conf->entity) {
+			throw new DoliNovaException('NOT_FOUND', $this->langs->transnoentitiesnoconv('DoliNovaErrNotFound'));
+		}
+		if (!$this->canManageAll() && (int) $device->fk_user !== (int) $this->user->id) {
+			throw new DoliNovaException('FORBIDDEN', $this->langs->transnoentitiesnoconv('DoliNovaErrForbidden'));
+		}
+		if ($device->requestWipe() <= 0) {
+			throw new DoliNovaException('INTERNAL_ERROR', $device->error ?: $this->langs->transnoentitiesnoconv('DoliNovaErrDolibarrError'));
+		}
+		return array('rowid' => (int) $rowid, 'wipe_pending' => true);
+	}
+
+	/**
 	 * @param int $rowid
 	 * @return array
 	 * @throws DoliNovaException

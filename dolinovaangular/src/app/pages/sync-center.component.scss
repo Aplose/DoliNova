@@ -12,8 +12,25 @@
 }
 
 .dn-last,
-.dn-empty {
+.dn-empty,
+.dn-storage {
   color: var(--mat-sys-on-surface-variant);
+}
+
+.dn-storage {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.dn-pick {
+  white-space: nowrap;
+
+  button.active {
+    font-weight: 700;
+    text-decoration: underline;
+  }
 }
 
 .dn-empty {

@@ -82,6 +82,7 @@ class DoliNovaMetaCatalogAction implements DoliNovaActionInterface
 				'labelKey' => $d['labelPlural'],
 				'icon' => isset($d['icon']) ? $d['icon'] : null,
 				'class' => $d['class'],
+				'document' => !empty($d['document']),
 				'rights' => array(
 					'read' => implode('.', $d['rights']['read']),
 					'write' => implode('.', $d['rights']['create']),

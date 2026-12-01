@@ -97,18 +97,20 @@ export class OutboxService {
         throw new Error(`object ${element}:${id} not found locally`);
       }
       const changed: Record<string, any> = {};
+      const baseValues: Record<string, any> = {};
       for (const [k, v] of Object.entries(values)) {
         const before = rec.data[k] === '' ? null : (rec.data[k] ?? null);
         const after = v === '' ? null : (v ?? null);
         if (JSON.stringify(before) !== JSON.stringify(after)) {
           changed[k] = v;
+          baseValues[k] = before;
         }
       }
       if (Object.keys(changed).length === 0) {
         return;
       }
       const last = await this.lastOpFor(element, id);
-      const params: Record<string, any> = { id, values: changed };
+      const params: Record<string, any> = { id, values: changed, baseValues };
       // Only the first operation of a chain carries baseTms; later ones depend on it (ordering).
       if (!last && !isLocalId(id) && rec.tms) {
         params['baseTms'] = rec.tms;
@@ -255,6 +257,16 @@ export class OutboxService {
     const params = { ...op.params };
     if (tms) {
       params['baseTms'] = tms;
+      // Rebase baseValues on the server snapshot for the fields we still send.
+      const server = (op.server ?? {}) as Record<string, unknown>;
+      const values = (params['values'] ?? {}) as Record<string, unknown>;
+      const baseValues: Record<string, unknown> = { ...(params['baseValues'] ?? {}) };
+      for (const k of Object.keys(values)) {
+        if (k in server) {
+          baseValues[k] = server[k];
+        }
+      }
+      params['baseValues'] = baseValues;
     } else {
       delete params['baseTms'];
     }
@@ -265,7 +277,52 @@ export class OutboxService {
       nextAttemptAt: 0,
       lastError: null,
       server: null,
+      changedFields: [],
     });
+    void this.flush();
+  }
+
+  /**
+   * Field-level merge (OFF-31): for each overlapping field pick mine or server, then resend.
+   */
+  async mergeFields(opId: string, choices: Record<string, 'mine' | 'server'>): Promise<void> {
+    const op = await this.db.outbox.where('opId').equals(opId).first();
+    if (!op || !op.server) {
+      return;
+    }
+    const mine = { ...((op.params['values'] ?? {}) as Record<string, unknown>) };
+    const server = op.server as Record<string, unknown>;
+    const baseValues = { ...((op.params['baseValues'] ?? {}) as Record<string, unknown>) };
+    for (const [field, choice] of Object.entries(choices)) {
+      if (choice === 'server') {
+        mine[field] = server[field];
+        baseValues[field] = server[field];
+      }
+    }
+    const tms = server['tms'];
+    const params: Record<string, any> = {
+      ...op.params,
+      values: mine,
+      baseValues,
+    };
+    if (tms) {
+      params['baseTms'] = tms;
+    }
+    await this.db.outbox.update(op.seq!, {
+      params,
+      status: 'pending',
+      attempts: 0,
+      nextAttemptAt: 0,
+      lastError: null,
+      server: null,
+      changedFields: [],
+    });
+    const id = op.params['id'] as number | string;
+    const rec = await this.db.objects.get([op.element, id]);
+    if (rec) {
+      rec.data = { ...rec.data, ...mine };
+      await this.db.objects.put(rec);
+    }
     void this.flush();
   }
 

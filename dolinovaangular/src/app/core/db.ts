@@ -55,11 +55,23 @@ export interface MetaEntry {
   value: any;
 }
 
+/** Cached binary (PDF / photo) for offline use (OFF-05). */
+export interface CachedFile {
+  key: string;
+  element: string;
+  id: number | string;
+  name: string;
+  mime: string;
+  blob: ArrayBuffer;
+  updatedAt: number;
+}
+
 export class AppDb extends Dexie {
   objects!: Table<StoredObject, [string, number | string]>;
   outbox!: Table<OutboxOp, number>;
   idmap!: Table<IdMapEntry, string>;
   meta!: Table<MetaEntry, string>;
+  files!: Table<CachedFile, string>;
 
   constructor(name: string, options?: DexieOptions) {
     super(name, options);
@@ -68,6 +80,13 @@ export class AppDb extends Dexie {
       outbox: '++seq, &opId, status, element, localId',
       idmap: 'localId, [element+id]',
       meta: 'key',
+    });
+    this.version(2).stores({
+      objects: '[element+id], element, localId, dirty, updatedAt',
+      outbox: '++seq, &opId, status, element, localId',
+      idmap: 'localId, [element+id]',
+      meta: 'key',
+      files: 'key, element, updatedAt',
     });
   }
 
@@ -83,11 +102,35 @@ export class AppDb extends Dexie {
     await this.meta.delete(key);
   }
 
-  /** Erases every local table (used after device revocation or user switch). */
-  async wipe(): Promise<void> {
-    await this.transaction('rw', [this.objects, this.outbox, this.idmap, this.meta], async () => {
-      await Promise.all([this.objects.clear(), this.outbox.clear(), this.idmap.clear(), this.meta.clear()]);
+  /**
+   * Erases local replica tables.
+   * @param keepPairing when true (remote wipe without revoke), preserve device pairing meta.
+   */
+  async wipe(keepPairing = false): Promise<void> {
+    const pairingKeys = ['deviceUid', 'deviceToken', 'deviceId', 'deviceLabel', 'deviceUser', 'vaultEnabled', 'vaultSalt', 'deviceTokenSealed'];
+    let pairing: Record<string, unknown> = {};
+    if (keepPairing) {
+      for (const k of pairingKeys) {
+        const v = await this.getMeta(k);
+        if (v !== undefined) {
+          pairing[k] = v;
+        }
+      }
+    }
+    await this.transaction('rw', [this.objects, this.outbox, this.idmap, this.meta, this.files], async () => {
+      await Promise.all([
+        this.objects.clear(),
+        this.outbox.clear(),
+        this.idmap.clear(),
+        this.meta.clear(),
+        this.files.clear(),
+      ]);
     });
+    if (keepPairing) {
+      for (const [k, v] of Object.entries(pairing)) {
+        await this.setMeta(k, v);
+      }
+    }
   }
 }
 

@@ -311,6 +311,16 @@ class DoliNovaDescriptorManager
 			if (isset($desc['visible']) && empty($desc['visible'])) {
 				$contexts = array();
 			}
+			// Server-managed columns stay out of create/edit unless the descriptor opts in.
+			static $technicalKeys = array(
+				'rowid', 'id', 'tms', 'datec', 'date_creation', 'entity',
+				'fk_user_author', 'fk_user_modif', 'fk_user_creat', 'fk_user_valid', 'fk_user_cloture',
+				'import_key', 'model_pdf', 'last_main_doc', 'extraparams',
+			);
+			$technical = in_array($key, $technicalKeys, true);
+			if ($technical && !isset($desc['contexts'])) {
+				$contexts = array_values(array_diff($contexts, array('create', 'edit')));
+			}
 			if (empty($contexts)) {
 				continue;
 			}
@@ -411,6 +421,9 @@ class DoliNovaDescriptorManager
 
 			// Required (a descriptor can only harden $fields)
 			$required = !empty($desc['required']) || (isset($core['notnull']) && (int) $core['notnull'] === 1 && !array_key_exists('default', $core));
+			if ($technical) {
+				$required = !empty($desc['required']);
+			}
 			if ($key === '@no_email' && $context === 'create' && isModEnabled('mailing') && getDolGlobalInt('MAILING_CONTACT_DEFAULT_BULK_STATUS') == 2) {
 				$required = true;
 			}
@@ -676,6 +689,15 @@ class DoliNovaDescriptorManager
 			'cond_reglement_supplier' => 'cond_reglement_supplier_id',
 			'fk_shipping_method' => 'shipping_method_id',
 			'fk_barcode_type' => 'barcode_type',
+			'tosell' => 'status',
+			'tobuy' => 'status_buy',
+			'fk_product_type' => 'type',
+			'note' => 'note_private',
+			'fk_statut' => 'status',
+			'datep' => 'date',
+			'date_commande' => 'date',
+			'datef' => 'date',
+			'percent' => 'percentage',
 		);
 		if (isset($aliases[$key])) {
 			return $aliases[$key];

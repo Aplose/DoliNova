@@ -95,6 +95,24 @@
       <button
         mat-icon-button
         type="button"
+        (click)="openSearch()"
+        [matTooltip]="'search.title' | t"
+        [attr.aria-label]="'search.title' | t"
+      >
+        <mat-icon>search</mat-icon>
+      </button>
+      <button
+        mat-icon-button
+        type="button"
+        (click)="openSearch()"
+        [matTooltip]="'search.quickCreate' | t"
+        [attr.aria-label]="'search.quickCreate' | t"
+      >
+        <mat-icon>add</mat-icon>
+      </button>
+      <button
+        mat-icon-button
+        type="button"
         (click)="theme.cycle()"
         [matTooltip]="'theme.cycle' | t"
         [attr.aria-label]="'theme.cycle' | t"
@@ -236,6 +254,6 @@
   </mat-sidenav-content>
 </mat-sidenav-container>
 
-@if (gateway.deviceRevoked()) {
-  <dn-revoked />
+@if (gateway.deviceRevoked() || gateway.remoteWipe()) {
+  <dn-revoked [keepPairing]="gateway.remoteWipe()" />
 }

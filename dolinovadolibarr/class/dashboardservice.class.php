@@ -31,6 +31,8 @@ class DoliNovaDashboardService
 		'tiers_suppliers' => array('label' => 'DoliNovaDashKpiTiersSuppliers', 'icon' => 'local_shipping', 'route' => '/societe'),
 		'contacts_total' => array('label' => 'DoliNovaDashKpiContactsTotal', 'icon' => 'person', 'route' => '/contact'),
 		'contacts_orphan' => array('label' => 'DoliNovaDashKpiContactsOrphan', 'icon' => 'person_off', 'route' => '/contact'),
+		'invoices_unpaid' => array('label' => 'DoliNovaDashKpiInvoicesUnpaid', 'icon' => 'receipt_long', 'route' => '/facture'),
+		'turnover_month' => array('label' => 'DoliNovaDashKpiTurnoverMonth', 'icon' => 'payments', 'route' => '/facture'),
 	);
 
 	/** @var array<string,array{label:string,type:string}> */
@@ -38,6 +40,7 @@ class DoliNovaDashboardService
 		'tiers_by_type' => array('label' => 'DoliNovaDashChartTiersByType', 'type' => 'doughnut'),
 		'tiers_monthly' => array('label' => 'DoliNovaDashChartTiersMonthly', 'type' => 'line'),
 		'contacts_monthly' => array('label' => 'DoliNovaDashChartContactsMonthly', 'type' => 'bar'),
+		'turnover_monthly' => array('label' => 'DoliNovaDashChartTurnoverMonthly', 'type' => 'bar'),
 	);
 
 	/** @var DoliDB */
@@ -179,6 +182,10 @@ class DoliNovaDashboardService
 				return $this->countContact($svc, '');
 			case 'contacts_orphan':
 				return $this->countContact($svc, ' AND s.fk_soc IS NULL');
+			case 'invoices_unpaid':
+				return $this->countUnpaidInvoices($svc);
+			case 'turnover_month':
+				return $this->sumTurnoverMonth($svc);
 			default:
 				return 0;
 		}
@@ -198,9 +205,96 @@ class DoliNovaDashboardService
 				return $this->chartMonthly($svc, 'societe', 'datec');
 			case 'contacts_monthly':
 				return $this->chartMonthly($svc, 'contact', 'datec');
+			case 'turnover_monthly':
+				return $this->chartTurnoverMonthly($svc);
 			default:
 				return array('labels' => array(), 'datasets' => array());
 		}
+	}
+
+	/**
+	 * @param DoliNovaObjectService $svc Service
+	 * @return int
+	 */
+	protected function countUnpaidInvoices($svc)
+	{
+		$descriptor = $svc->descriptors->load('facture');
+		if ($descriptor === null || !$svc->descriptors->isExposed($descriptor)) {
+			return 0;
+		}
+		$table = $svc->tableOf($descriptor);
+		$sql = "SELECT COUNT(*) as nb FROM ".$this->db->prefix().$table." as s WHERE 1=1".$svc->visibilityWhere($descriptor, 's');
+		$sql .= " AND s.fk_statut = 1 AND s.paye = 0";
+		$res = $this->db->query($sql);
+		if ($res && ($obj = $this->db->fetch_object($res))) {
+			return (int) $obj->nb;
+		}
+		return 0;
+	}
+
+	/**
+	 * @param DoliNovaObjectService $svc Service
+	 * @return float
+	 */
+	protected function sumTurnoverMonth($svc)
+	{
+		$descriptor = $svc->descriptors->load('facture');
+		if ($descriptor === null || !$svc->descriptors->isExposed($descriptor)) {
+			return 0;
+		}
+		$table = $svc->tableOf($descriptor);
+		$start = dol_mktime(0, 0, 0, (int) date('n'), 1, (int) date('Y'));
+		$sql = "SELECT SUM(s.total_ht) as amount FROM ".$this->db->prefix().$table." as s WHERE 1=1".$svc->visibilityWhere($descriptor, 's');
+		$sql .= " AND s.fk_statut > 0 AND s.datef >= '".$this->db->idate($start)."'";
+		$res = $this->db->query($sql);
+		if ($res && ($obj = $this->db->fetch_object($res))) {
+			return (float) $obj->amount;
+		}
+		return 0.0;
+	}
+
+	/**
+	 * @param DoliNovaObjectService $svc Service
+	 * @return array
+	 */
+	protected function chartTurnoverMonthly($svc)
+	{
+		$labels = array();
+		$values = array();
+		$descriptor = $svc->descriptors->load('facture');
+		for ($i = 11; $i >= 0; $i--) {
+			$ts = dol_time_plus_duree(dol_now(), -$i, 'm');
+			$labels[] = dol_print_date($ts, '%m/%Y');
+			$values[] = 0.0;
+		}
+		if ($descriptor === null || !$svc->descriptors->isExposed($descriptor)) {
+			return array(
+				'labels' => $labels,
+				'datasets' => array(array('label' => $this->langs->transnoentitiesnoconv('AmountHT'), 'data' => $values)),
+			);
+		}
+		$table = $svc->tableOf($descriptor);
+		$start = dol_time_plus_duree(dol_mktime(0, 0, 0, (int) date('n'), 1, (int) date('Y')), -11, 'm');
+		$sql = "SELECT DATE_FORMAT(s.datef, '%Y-%m') as ym, SUM(s.total_ht) as amount";
+		$sql .= " FROM ".$this->db->prefix().$table." as s WHERE 1=1".$svc->visibilityWhere($descriptor, 's');
+		$sql .= " AND s.fk_statut > 0 AND s.datef >= '".$this->db->idate($start)."'";
+		$sql .= " GROUP BY ym ORDER BY ym ASC";
+		$res = $this->db->query($sql);
+		$map = array();
+		if ($res) {
+			while ($obj = $this->db->fetch_object($res)) {
+				$map[$obj->ym] = (float) $obj->amount;
+			}
+		}
+		for ($i = 11; $i >= 0; $i--) {
+			$ts = dol_time_plus_duree(dol_now(), -$i, 'm');
+			$key = dol_print_date($ts, '%Y-%m');
+			$values[11 - $i] = isset($map[$key]) ? $map[$key] : 0.0;
+		}
+		return array(
+			'labels' => $labels,
+			'datasets' => array(array('label' => $this->langs->transnoentitiesnoconv('AmountHT'), 'data' => $values)),
+		);
 	}
 
 	/**
