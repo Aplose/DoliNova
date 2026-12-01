@@ -1,0 +1,67 @@
+.dn-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+
+  h1 {
+    font: var(--mat-sys-headline-small);
+    margin: 0;
+  }
+}
+
+.dn-last,
+.dn-empty {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.dn-empty {
+  text-align: center;
+  padding: 24px 0;
+}
+
+.dn-ops {
+  display: grid;
+  gap: 12px;
+}
+
+.dn-op {
+  &.dn-error {
+    border-color: var(--mat-sys-error);
+  }
+
+  &.dn-conflict {
+    border-color: var(--mat-sys-tertiary);
+  }
+
+  &.dn-blocked {
+    opacity: 0.8;
+  }
+}
+
+.dn-mono {
+  font-family: monospace;
+}
+
+.dn-msg {
+  margin: 8px 0 0;
+}
+
+.dn-danger {
+  color: var(--mat-sys-error);
+}
+
+.dn-diff {
+  margin-top: 8px;
+  border-collapse: collapse;
+  width: 100%;
+
+  th,
+  td {
+    text-align: left;
+    padding: 4px 8px;
+    border-bottom: 1px solid var(--mat-sys-outline-variant);
+    overflow-wrap: anywhere;
+  }
+}

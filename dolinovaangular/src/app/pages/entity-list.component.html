@@ -1,0 +1,86 @@
+<div class="dn-list-head">
+  <h1>{{ title() }}</h1>
+  <span class="dn-spacer"></span>
+  @if (canCreate()) {
+    <a mat-flat-button color="primary" [routerLink]="['/', element, 'new']">
+      <mat-icon>add</mat-icon>
+      {{ 'common.new' | t }}
+    </a>
+  }
+</div>
+
+<div class="dn-toolbar">
+  <mat-form-field appearance="outline" class="dn-search subscript-hidden">
+    <mat-label>{{ 'common.search' | t }}</mat-label>
+    <mat-icon matPrefix>search</mat-icon>
+    <input matInput type="search" [ngModel]="search()" (ngModelChange)="onSearch($event)" />
+  </mat-form-field>
+
+  <mat-form-field appearance="outline" class="dn-sort subscript-hidden">
+    <mat-label>{{ 'list.sortBy' | t }}</mat-label>
+    <mat-select [ngModel]="sortField()" (ngModelChange)="onSortSelect($event)">
+      @for (c of sortFields(); track c.key) {
+        <mat-option [value]="c.key">{{ c.label }}</mat-option>
+      }
+    </mat-select>
+  </mat-form-field>
+
+  <button
+    mat-icon-button
+    type="button"
+    (click)="onSortSelect(sortField())"
+    [attr.aria-label]="'list.sortBy' | t"
+  >
+    <mat-icon>{{ sortDir() === 'asc' ? 'arrow_upward' : 'arrow_downward' }}</mat-icon>
+  </button>
+</div>
+
+@if (page().source === 'local') {
+  <p class="dn-offline"><mat-icon>cloud_off</mat-icon> {{ 'list.offlineData' | t }}</p>
+}
+
+<div class="dn-load-slot">
+  @if (loading()) {
+    <mat-progress-bar mode="indeterminate" />
+  }
+</div>
+
+@if (!loading() && page().rows.length === 0) {
+  <p class="dn-empty">{{ 'list.empty' | t }}</p>
+} @else {
+  <div class="dn-cards" [class.dn-cards-loading]="loading() && page().rows.length === 0">
+    @for (row of page().rows; track row.id) {
+      <mat-card appearance="outlined" class="dn-card" (click)="open(row)" tabindex="0" (keydown.enter)="open(row)">
+        <mat-card-header>
+          <div mat-card-avatar class="dn-avatar">
+            <mat-icon>{{ avatarIcon() }}</mat-icon>
+          </div>
+          <mat-card-title>{{ titleOf(row) }}</mat-card-title>
+          @if (subtitleOf(row); as sub) {
+            <mat-card-subtitle>{{ sub }}</mat-card-subtitle>
+          }
+        </mat-card-header>
+        <mat-card-content>
+          @for (l of cardLines(row); track l.icon + l.text) {
+            <div class="dn-line"><mat-icon>{{ l.icon }}</mat-icon> <span>{{ l.text }}</span></div>
+          }
+          @if (row.dirty) {
+            <mat-chip class="dn-unsynced">
+              <mat-icon matChipAvatar>sync_problem</mat-icon>
+              {{ 'obj.unsynced' | t }}
+            </mat-chip>
+          }
+        </mat-card-content>
+      </mat-card>
+    }
+  </div>
+}
+
+<mat-paginator
+  [length]="page().total"
+  [pageIndex]="pageIndex()"
+  [pageSize]="pageSize()"
+  [pageSizeOptions]="[12, 24, 48, 96]"
+  (page)="onPage($event)"
+  [showFirstLastButtons]="true"
+/>

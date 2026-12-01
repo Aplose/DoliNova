@@ -1,0 +1,83 @@
+<div class="dn-head">
+  <a mat-icon-button [routerLink]="['/', element]" [attr.aria-label]="'common.back' | t">
+    <mat-icon>arrow_back</mat-icon>
+  </a>
+  <div class="dn-titles">
+    <h1>{{ title() }}</h1>
+    @if (subtitle()) {
+      <div class="dn-sub">
+        <span [class.dn-mono]="record()?.tmpRef">{{ subtitle() }}</span>
+        @if (record()?.dirty) {
+          <span class="dn-unsynced"><mat-icon>cloud_off</mat-icon>{{ 'obj.unsynced' | t }}</span>
+        }
+      </div>
+    }
+  </div>
+  @if (!isNew && !editing() && record()) {
+    <div class="dn-head-actions">
+      @if (canWrite() && !record()!.pendingDelete) {
+        <button mat-stroked-button type="button" (click)="startEdit()">
+          <mat-icon>edit</mat-icon>{{ 'common.edit' | t }}
+        </button>
+      }
+      @if (canDelete() && !record()!.pendingDelete) {
+        <button mat-button type="button" class="dn-danger" (click)="remove()">
+          <mat-icon>delete</mat-icon>{{ 'common.delete' | t }}
+        </button>
+      }
+    </div>
+  }
+</div>
+
+@if (!isNew && record() === undefined) {
+  <mat-progress-bar mode="indeterminate" />
+} @else if (!isNew && record() === null) {
+  <p class="dn-empty">{{ 'obj.notFound' | t }}</p>
+} @else {
+  @for (p of problems(); track p.opId) {
+    <div class="dn-alert" role="alert">
+      <mat-icon>error</mat-icon>
+      <span>{{ p.lastError?.message || ('error.' + (p.lastError?.code ?? 'UNKNOWN') | t) }}</span>
+      <a mat-button routerLink="/sync">{{ 'nav.syncCenter' | t }}</a>
+    </div>
+  }
+
+  @if (editing() && formSchema(); as schema) {
+    <mat-card appearance="outlined">
+      <mat-card-content>
+        <dn-entity-form
+          [schema]="schema"
+          [values]="formValues()"
+          [serverErrors]="serverErrors()"
+          [busy]="busy()"
+          (submitted)="save($event)"
+          (cancelled)="cancel()"
+        />
+      </mat-card-content>
+    </mat-card>
+  } @else if (!isNew) {
+    <mat-card appearance="outlined">
+      <mat-card-content>
+        @for (s of viewSections(); track s.key) {
+          <section class="dn-section">
+            @if (s.label) {
+              <h3>{{ s.label }}</h3>
+            }
+            <dl class="dn-dl">
+              @for (r of s.rows; track r.label) {
+                <div class="dn-dl-row" [class.dn-wide]="r.wide">
+                  <dt>{{ r.label }}</dt>
+                  <dd>{{ r.value || ('common.none' | t) }}</dd>
+                </div>
+              }
+            </dl>
+          </section>
+        }
+      </mat-card-content>
+    </mat-card>
+
+    @if (showRelatedContacts() && id(); as socId) {
+      <dn-related-contacts [socId]="socId" />
+    }
+  }
+}

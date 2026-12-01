@@ -1,0 +1,249 @@
+:host {
+  display: block;
+  height: 100%;
+}
+
+.dn-container {
+  height: 100%;
+}
+
+.dn-sidenav {
+  width: 288px;
+  display: flex;
+  flex-direction: column;
+
+  .dn-brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 16px;
+    font: var(--mat-sys-title-large);
+    flex: 0 0 auto;
+  }
+
+  .dn-nav-scroll {
+    flex: 1 1 auto;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding-bottom: 8px;
+  }
+
+  .dn-active {
+    background: var(--mat-sys-secondary-container);
+  }
+}
+
+.dn-nav-accordion {
+  display: block;
+  margin: 4px 0;
+
+  .mat-expansion-panel {
+    box-shadow: none !important;
+    background: transparent;
+    border-radius: 0 !important;
+  }
+
+  .mat-expansion-panel-header {
+    padding: 0 16px;
+    height: 48px;
+  }
+
+  .mat-expansion-panel-body {
+    padding: 0 0 4px;
+  }
+
+  mat-panel-title {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font: var(--mat-sys-title-small);
+  }
+
+  .dn-group-icon {
+    margin: 0;
+  }
+
+  mat-nav-list {
+    padding-top: 0;
+    padding-bottom: 0;
+
+    a[mat-list-item] {
+      --mat-list-list-item-leading-icon-start-space: 28px;
+    }
+  }
+}
+
+.dn-side-footer {
+  margin-top: auto;
+  padding: 12px 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  flex: 0 0 auto;
+  border-top: 1px solid color-mix(in srgb, var(--mat-sys-outline) 28%, transparent);
+
+  .dn-hint,
+  .dn-version {
+    color: var(--mat-sys-on-surface-variant);
+    margin: 0;
+  }
+}
+
+.dn-content {
+  display: flex;
+  flex-direction: column;
+  /* Avoid horizontal jump when the vertical scrollbar appears/disappears on route change. */
+  scrollbar-gutter: stable;
+}
+
+.dn-toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  gap: 4px;
+
+  .dn-spacer {
+    flex: 1 1 auto;
+  }
+
+  .dn-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 2px 10px;
+    border-radius: 16px;
+    font: var(--mat-sys-label-large);
+    background: color-mix(in srgb, currentColor 14%, transparent);
+
+    &.dn-offline {
+      background: var(--mat-sys-error-container);
+      color: var(--mat-sys-on-error-container);
+    }
+  }
+
+  .dn-user {
+    max-width: 220px;
+    text-transform: none;
+
+    .dn-user-text {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      line-height: 1.15;
+      margin-left: 4px;
+      overflow: hidden;
+
+      strong,
+      small {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        max-width: 160px;
+      }
+
+      small {
+        opacity: 0.85;
+        font-weight: 400;
+      }
+    }
+  }
+}
+
+.dn-user-menu-head,
+.dn-user-menu-note {
+  opacity: 1 !important;
+  white-space: normal;
+  line-height: 1.3;
+
+  small {
+    display: block;
+    opacity: 0.8;
+  }
+}
+
+.dn-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  flex-wrap: wrap;
+
+  span {
+    flex: 1 1 200px;
+  }
+
+  &.dn-warn {
+    background: var(--mat-sys-tertiary-container);
+    color: var(--mat-sys-on-tertiary-container);
+  }
+
+  &.dn-error {
+    background: var(--mat-sys-error-container);
+    color: var(--mat-sys-on-error-container);
+  }
+}
+
+.dn-main {
+  flex: 1 1 auto;
+  /* Keep a stable content plane so Accueil (tall charts) ↔ list does not collapse the viewport. */
+  min-height: calc(100dvh - 128px);
+  padding: 16px;
+  max-width: 1100px;
+  width: 100%;
+  box-sizing: border-box;
+  margin: 0 auto;
+}
+
+.dn-has-bottom .dn-main {
+  padding-bottom: 72px;
+}
+
+.dn-bottom {
+  position: sticky;
+  bottom: 0;
+  z-index: 10;
+  display: flex;
+  justify-content: space-around;
+  gap: 4px;
+  padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
+  background: color-mix(in srgb, var(--mat-sys-surface) 92%, transparent);
+  backdrop-filter: blur(8px);
+  border-top: 1px solid color-mix(in srgb, var(--mat-sys-outline) 30%, transparent);
+
+  a {
+    flex: 1 1 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    text-decoration: none;
+    color: var(--mat-sys-on-surface-variant);
+    font: var(--mat-sys-label-small);
+    padding: 4px;
+    border-radius: 12px;
+    min-width: 0;
+
+    span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      max-width: 100%;
+    }
+
+    &.active {
+      color: var(--mat-sys-primary);
+      background: color-mix(in srgb, var(--mat-sys-primary) 12%, transparent);
+    }
+  }
+}
+
+.dn-spin {
+  animation: dn-rotate 1s linear infinite;
+}
+
+@keyframes dn-rotate {
+  to {
+    transform: rotate(360deg);
+  }
+}

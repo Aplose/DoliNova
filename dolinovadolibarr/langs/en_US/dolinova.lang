@@ -1,0 +1,162 @@
+# Copyright (C) 2026 Aplose <https://www.aplose.fr>
+# GPL v3 or later
+
+# Module
+Module109100Name=DoliNova
+Module109100Desc=Modern offline-first interface (PWA) for Dolibarr, driven by metadata
+DoliNova=DoliNova
+ModuleDoliNovaName=DoliNova
+DoliNovaDescription=Modern offline-first interface (PWA) for Dolibarr, driven by metadata
+
+# Rights
+Permission10910001=Use the DoliNova interface
+Permission10910002=Pair my own devices
+Permission10910003=Manage devices and invitations of all users
+Permission10910004=Access the classic Dolibarr interface (when redirection is enabled)
+Permission10910005=Configure DoliNova
+DoliNovaRightUse=Use the DoliNova interface
+DoliNovaRightDevicePair=Pair my own devices
+DoliNovaRightDeviceManage=Manage devices and invitations of all users
+DoliNovaRightLegacy=Access the classic Dolibarr interface (when redirection is enabled)
+DoliNovaRightAdmin=Configure DoliNova
+
+# Menus
+DoliNovaDevices=Devices
+DoliNovaSetup=Setup
+
+# Cron jobs
+DoliNovaCronPurge=DoliNova: purge idempotency and deletion journals
+DoliNovaCronDevices=DoliNova: revoke inactive devices and purge expired invitations
+
+# Setup
+DoliNovaSetupPage=DoliNova setup
+DoliNovaSetupGeneral=General
+DoliNovaDefaultUI=Use the DoliNova interface by default
+DoliNovaRedirectLegacy=Redirect classic pages (thirdparty list and card) to DoliNova
+DoliNovaRedirectLegacyHelp=Users holding the "Access the classic interface" right are never redirected.
+DoliNovaInviteValidityDays=Invitation validity (days)
+DoliNovaDeviceInactivityDays=Revoke devices inactive for (days)
+DoliNovaPairingMaxAttempts=Max failed pairing attempts per IP
+DoliNovaPairingAttemptWindow=Pairing attempts window (seconds)
+DoliNovaOplogRetentionDays=Idempotency journal retention (days)
+DoliNovaTombstoneRetentionDays=Deletion journal retention (days)
+DoliNovaDeviceModeGroups=User group ids allowed to pair devices (comma separated, empty = all)
+DoliNovaSetupSaved=Setup saved
+DoliNovaGatewayInfo=Gateway contract version
+DoliNovaApiDisabledNote=DoliNova never uses the Dolibarr REST API.
+DoliNovaOpenApp=Open DoliNova
+DoliNovaAppNotBuilt=The DoliNova application has not been built yet (app/browser/ is empty).
+
+# Devices and invitations
+DoliNovaDevicesAndInvites=Devices and invitations
+DoliNovaDevice=Device
+DoliNovaInvitations=Invitations
+DoliNovaNewInvite=New invitation
+DoliNovaCreateInvite=Create invitation
+DoliNovaInviteFor=Invitation for user
+DoliNovaInviteCreated=Invitation created
+DoliNovaInviteShownOnce=Pairing code and link are shown only once. Copy them now.
+DoliNovaPairingCode=Pairing code (6 digits)
+DoliNovaPairingLink=Pairing link
+DoliNovaInviteExpiresOn=Expires on %s
+DoliNovaInviteStatusActive=Active
+DoliNovaInviteStatusUsed=Used
+DoliNovaInviteStatusExpired=Expired
+DoliNovaInviteStatusRevoked=Revoked
+DoliNovaRevokeInvite=Revoke invitation
+DoliNovaRevokeDevice=Revoke device
+DoliNovaConfirmRevokeDevice=Revoke this device? It will lose access at next contact and its local data will be wiped.
+DoliNovaConfirmRevokeInvite=Revoke this invitation?
+DoliNovaDeviceRevoked=Device revoked
+DoliNovaInviteRevoked=Invitation revoked
+DoliNovaDeviceLabel=Label
+DoliNovaDevicePlatform=Platform
+DoliNovaDeviceLastSeen=Last seen
+DoliNovaDevicePairedOn=Paired on
+DoliNovaDeviceStatusActive=Active
+DoliNovaDeviceStatusRevoked=Revoked
+DoliNovaNoDevices=No device paired
+DoliNovaNoInvites=No invitation
+DoliNovaDeviceUser=User
+DoliNovaStatus=Status
+DoliNovaPairingNotAllowedForUser=This user is not allowed to pair devices
+
+# Activation page
+DoliNovaActivateTitle=Install DoliNova
+DoliNovaActivateInvalid=Invalid or expired invitation
+DoliNovaActivateInvalidHelp=Ask your administrator for a new link.
+DoliNovaActivateAccount=Account: %s
+DoliNovaActivateOpen=Open DoliNova
+DoliNovaActivateIosHelp=On iPhone / iPad: open this page in Safari, tap Share then "Add to Home Screen", and open DoliNova from the icon.
+DoliNovaActivateAndroidHelp=On Android: use "Install app" in the Chrome menu, or the button below.
+DoliNovaActivateDesktopHelp=Open this link on your mobile device.
+DoliNovaActivateExpires=Expires on %s
+
+# Gateway errors (user facing)
+DoliNovaErrClientOutdated=Your DoliNova application is outdated, please reload it.
+DoliNovaErrUnknownAction=Unknown action
+DoliNovaErrBadRequest=Invalid request
+DoliNovaErrSessionExpired=Your session has expired
+DoliNovaErrCsrfInvalid=Invalid security token
+DoliNovaErrDeviceUnknown=Unknown device
+DoliNovaErrDeviceRevoked=This device has been revoked
+DoliNovaErrForbidden=You are not allowed to do this
+DoliNovaErrModuleDisabled=The module of this object is disabled
+DoliNovaErrNotFound=Object not found
+DoliNovaErrValidationFailed=Validation failed
+DoliNovaErrConflict=The object has been modified on the server
+DoliNovaErrStatusForbids=The status of the object forbids this action
+DoliNovaErrDependencyPending=A previous operation is not applied yet
+DoliNovaErrDuplicate=Duplicate detected
+DoliNovaErrRateLimited=Too many attempts, retry later
+DoliNovaErrDolibarrError=Dolibarr error
+DoliNovaErrInternalError=Internal error
+DoliNovaErrModuleNotEnabled=DoliNova module is not enabled
+DoliNovaErrFieldRequired=Field %s is required
+DoliNovaErrUnknownField=Unknown or read-only field: %s
+
+# Objects (descriptor labels not present in Dolibarr core lang files)
+DoliNovaExtraFields=Additional attributes
+DoliNovaThirdParties=Third parties
+DoliNovaContactThirdPartyHelp=Leave empty for a contact not linked to a third party.
+
+# Multi-entity
+DoliNovaErrForbidden=Action not allowed
+DoliNovaErrEntityUseMultiCompany=The MultiCompany module is enabled: create and manage entities from MultiCompany.
+DoliNovaErrEntityMainActive=The main entity (1) cannot be deactivated.
+
+# Dashboard
+DoliNovaDashKpiTiersTotal=Third parties
+DoliNovaDashKpiTiersCustomers=Customers
+DoliNovaDashKpiTiersProspects=Prospects
+DoliNovaDashKpiTiersSuppliers=Suppliers
+DoliNovaDashKpiContactsTotal=Contacts
+DoliNovaDashKpiContactsOrphan=Contacts without third party
+DoliNovaDashChartTiersByType=Third parties by type
+DoliNovaDashChartTiersMonthly=Third-party creations (12 months)
+DoliNovaDashChartContactsMonthly=Contact creations (12 months)
+
+# Users / groups / permissions
+DoliNovaErrUserSelfDisable=You cannot disable your own account
+DoliNovaErrUserSelfDelete=You cannot delete your own account
+DoliNovaUsers=Users
+DoliNovaGroups=Groups
+DoliNovaPerms=Permissions
+DoliNovaPermsAdvanced=Advanced permissions
+DoliNovaErrModuleProtected=This module cannot be disabled from DoliNova
+
+# Left-nav groups
+DoliNovaMenuCrm=CRM
+DoliNovaMenuSales=Sales
+DoliNovaMenuBilling=Billing
+DoliNovaMenuLogistics=Logistics
+DoliNovaMenuPurchasing=Purchasing
+DoliNovaMenuProjects=Projects
+DoliNovaMenuHr=HR
+DoliNovaMenuAdmin=Administration
+DoliNovaMenuOther=Other
+DoliNovaMenuSettings=Settings
+DoliNovaErrModuleMissingDepends=Missing dependencies: %s
+DoliNovaErrModuleConflict=Conflicts with module %s
+DoliNovaErrModuleRequiredBy=Required by: %s
+DoliNovaErrNoGeneratedConfig=No generated configuration for this module

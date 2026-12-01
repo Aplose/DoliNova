@@ -1,0 +1,63 @@
+<h1 class="dn-h1">{{ 'pair.title' | t }}</h1>
+
+@if (sessionOnly()) {
+  <mat-card appearance="outlined">
+    <mat-card-content class="dn-info">
+      <mat-icon>verified_user</mat-icon>
+      <span>{{ 'pair.sessionMode' | t }}</span>
+    </mat-card-content>
+  </mat-card>
+} @else if (paired()) {
+  <!-- No "unpair" button on purpose: revocation is admin-only (Dolibarr « Appareils » screen). -->
+  <mat-card appearance="outlined">
+    <mat-card-content class="dn-info">
+      <mat-icon>smartphone</mat-icon>
+      <div>
+        <p>{{ 'pair.paired' | t }}</p>
+        <p>{{ 'pair.pairedDevice' | t: { label: device.label() ?? '', id: device.deviceId() ?? '' } }}</p>
+        @if (device.user(); as u) {
+          <p>{{ 'pair.pairedUser' | t: { login: u.login } }}</p>
+        }
+      </div>
+    </mat-card-content>
+  </mat-card>
+} @else {
+  <mat-card appearance="outlined">
+    <mat-card-content>
+      <p>{{ 'pair.intro' | t }}</p>
+      @if (inviteDetected()) {
+        <p class="dn-ok"><mat-icon>check_circle</mat-icon>{{ 'pair.inviteDetected' | t }}</p>
+      }
+      <form [formGroup]="form" (ngSubmit)="submit()" class="dn-form">
+        <mat-form-field appearance="outline">
+          <mat-label>{{ 'pair.label' | t }}</mat-label>
+          <input matInput formControlName="label" autocomplete="off" />
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>{{ 'pair.code' | t }}</mat-label>
+          <input
+            matInput
+            formControlName="code"
+            inputmode="numeric"
+            pattern="[0-9]{6}"
+            maxlength="6"
+            autocomplete="one-time-code"
+          />
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>{{ 'pair.link' | t }}</mat-label>
+          <input matInput formControlName="link" autocomplete="off" autocapitalize="off" spellcheck="false" />
+        </mat-form-field>
+        @if (error()) {
+          <p class="dn-error" role="alert">{{ error() }}</p>
+        }
+        @if (busy()) {
+          <mat-progress-bar mode="indeterminate" />
+        }
+        <button mat-flat-button type="submit" [disabled]="busy()">
+          <mat-icon>link</mat-icon>{{ 'pair.submit' | t }}
+        </button>
+      </form>
+    </mat-card-content>
+  </mat-card>
+}

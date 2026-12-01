@@ -1,0 +1,33 @@
+.dn-h1 {
+  font: var(--mat-sys-headline-small);
+  margin: 0 0 12px;
+}
+
+.dn-form {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-width: 420px;
+}
+
+.dn-info {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+
+  p {
+    margin: 2px 0;
+  }
+}
+
+.dn-ok {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--mat-sys-primary);
+}
+
+.dn-error {
+  color: var(--mat-sys-error);
+  margin: 0 0 8px;
+}

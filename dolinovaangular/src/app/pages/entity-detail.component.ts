@@ -1,0 +1,315 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  signal,
+  untracked,
+} from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { MatButtonModule } from '@angular/material/button';
+import { MatCardModule } from '@angular/material/card';
+import { MatDialog } from '@angular/material/dialog';
+import { MatIconModule } from '@angular/material/icon';
+import { MatProgressBarModule } from '@angular/material/progress-bar';
+import { MatSnackBar } from '@angular/material/snack-bar';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ConnectivityService } from '../core/connectivity.service';
+import { StoredObject } from '../core/db';
+import { GatewayService } from '../core/gateway.service';
+import { LinkOptionsService } from '../core/link-options.service';
+import { MetaService } from '../core/meta.service';
+import { Schema } from '../core/models';
+import { ObjectDataService } from '../core/object-data.service';
+import { OutboxService } from '../core/outbox.service';
+import { SyncService } from '../core/sync.service';
+import { isLocalId } from '../core/util';
+import { I18nService, TranslatePipe } from '../i18n/i18n.service';
+import { ConfirmDialogComponent } from '../ui/confirm-dialog.component';
+import { EntityFormComponent } from '../ui/entity-form.component';
+import { RelatedContactsComponent } from '../ui/related-contacts.component';
+import { groupFields, isAutoCode, widgetOf } from '../ui/schema-utils';
+
+interface ViewRow {
+  label: string;
+  value: string;
+  wide: boolean;
+}
+interface ViewSection {
+  key: string;
+  label: string;
+  rows: ViewRow[];
+}
+
+/** Card + edit form + creation form (route data: `mode: 'view' | 'new'`). */
+@Component({
+  selector: 'dn-entity-detail',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [
+    RouterLink,
+    MatButtonModule,
+    MatCardModule,
+    MatIconModule,
+    MatProgressBarModule,
+    EntityFormComponent,
+    RelatedContactsComponent,
+    TranslatePipe,
+  ],
+  templateUrl: './entity-detail.component.html',
+  styleUrl: './entity-detail.component.scss',
+})
+export class EntityDetailComponent {
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly meta = inject(MetaService);
+  private readonly data = inject(ObjectDataService);
+  private readonly outbox = inject(OutboxService);
+  private readonly sync = inject(SyncService);
+  private readonly links = inject(LinkOptionsService);
+  private readonly connectivity = inject(ConnectivityService);
+  private readonly gateway = inject(GatewayService);
+  private readonly dialog = inject(MatDialog);
+  private readonly snack = inject(MatSnackBar);
+  private readonly i18n = inject(I18nService);
+
+  readonly element: string = this.route.snapshot.data['element'];
+  readonly isNew: boolean = this.route.snapshot.data['mode'] === 'new';
+
+  private readonly params = toSignal(this.route.paramMap);
+  readonly id = computed<string | number | null>(() => {
+    const raw = this.params()?.get('id');
+    if (raw == null) {
+      return null;
+    }
+    return /^\d+$/.test(raw) ? Number(raw) : raw;
+  });
+
+  readonly record = signal<StoredObject | null | undefined>(undefined); // undefined = loading
+  readonly cardSchema = signal<Schema | null>(null);
+  readonly formSchema = signal<Schema | null>(null);
+  readonly viewSections = signal<ViewSection[]>([]);
+  readonly editing = signal(false);
+  readonly busy = signal(false);
+  readonly serverErrors = signal<Record<string, string>>({});
+  /** Values frozen when the form opens (so background refreshes never reset user edits). */
+  readonly formValues = signal<Record<string, any>>({});
+
+  readonly title = computed(() => {
+    const rec = this.record();
+    if (this.isNew) {
+      const label = this.meta.catalog()?.objects.find((o) => o.element === this.element)?.label ?? this.element;
+      return this.i18n.t('obj.newTitle', { label });
+    }
+    if (this.element === 'contact') {
+      const name = [rec?.data['firstname'], rec?.data['lastname']].filter(Boolean).join(' ');
+      return name || String(rec?.tmpRef ?? this.id() ?? '');
+    }
+    return String(rec?.data['nom'] ?? rec?.data['label'] ?? rec?.tmpRef ?? this.id() ?? '');
+  });
+
+  readonly subtitle = computed(() => {
+    const rec = this.record();
+    if (!rec) {
+      return '';
+    }
+    if (rec.tmpRef) {
+      return rec.tmpRef;
+    }
+    if (this.element === 'contact') {
+      return String(rec.data['poste'] ?? rec.data['email'] ?? '');
+    }
+    const code = rec.data['code_client'];
+    return isAutoCode('code_client', code) ? this.i18n.t('obj.autoCode') : String(code ?? '');
+  });
+
+  /** Show linked contacts/addresses on a third-party card. */
+  readonly showRelatedContacts = computed(() => this.element === 'societe' && !this.isNew && !this.editing());
+
+  readonly canWrite = computed(() => {
+    const r = this.gateway.whoamiData()?.rights?.[this.element];
+    return r ? r['creer'] !== false : true;
+  });
+  readonly canDelete = computed(() => {
+    const r = this.gateway.whoamiData()?.rights?.[this.element];
+    return r ? r['supprimer'] !== false : true;
+  });
+
+  /** Operations of this object in error/conflict, shown as an alert with a link to the sync center. */
+  readonly problems = computed(() => {
+    const rec = this.record();
+    if (!rec) {
+      return [];
+    }
+    return this.outbox
+      .ops()
+      .filter(
+        (o) =>
+          o.element === this.element &&
+          (o.status === 'error' || o.status === 'conflict') &&
+          (o.params['id'] === rec.id || o.localId === rec.id),
+      );
+  });
+
+  constructor() {
+    void this.meta.getSchema(this.element, this.isNew ? 'create' : 'card').then((s) => this.cardSchema.set(s));
+    void this.meta.getSchema(this.element, this.isNew ? 'create' : 'edit').then((s) => {
+      this.formSchema.set(s);
+      if (this.isNew) {
+        this.openCreateForm(s);
+      }
+    });
+
+    // (Re)load the object when the route id changes — including the localId → id URL rewrite.
+    effect(() => {
+      const id = this.id();
+      this.sync.dataVersion();
+      this.outbox.ops().length;
+      if (!this.isNew && id !== null) {
+        untracked(() => void this.load(id));
+      }
+    });
+
+    // Rebuild the read-only sections when data or schema change.
+    effect(() => {
+      const rec = this.record();
+      const schema = this.cardSchema() ?? this.formSchema();
+      if (rec && schema) {
+        untracked(() => void this.buildView(rec, schema));
+      }
+    });
+
+    effect(() => {
+      if (this.route.snapshot.queryParamMap.get('edit') && this.record() && this.formSchema() && !this.editing()) {
+        untracked(() => this.startEdit());
+      }
+    });
+  }
+
+  private async load(id: string | number): Promise<void> {
+    let rec = await this.data.getOrFetch(this.element, id);
+    if (!rec && isLocalId(id)) {
+      // The temporary id was just replaced by the definitive one: follow it.
+      const resolved = await this.data.resolveLocalId(id);
+      if (resolved !== undefined) {
+        await this.router.navigate(['/', this.element, resolved], { replaceUrl: true });
+        return;
+      }
+    }
+    if (this.id() !== id) {
+      return; // route changed meanwhile
+    }
+    this.record.set(rec ?? null);
+    if (rec && !rec.dirty && !isLocalId(id) && this.connectivity.online() && !this.editing()) {
+      // Stale-while-revalidate: show the local copy now, then refresh from the server.
+      rec = await this.sync.refreshObject(this.element, id, true);
+      if (rec && this.id() === id) {
+        this.record.set(rec);
+      }
+    }
+  }
+
+  private async buildView(rec: StoredObject, schema: Schema): Promise<void> {
+    const sections: ViewSection[] = [];
+    for (const g of groupFields(schema)) {
+      const rows: ViewRow[] = [];
+      for (const f of g.fields) {
+        const raw = rec.data[f.key];
+        let value = '';
+        if (isAutoCode(f.key, raw)) {
+          value = this.i18n.t('obj.autoCode');
+        } else if (raw === null || raw === undefined || raw === '') {
+          value = '';
+        } else if (f.options?.length) {
+          value = f.options.find((o) => String(o.value) === String(raw))?.label ?? String(raw);
+        } else if (widgetOf(f) === 'autocomplete' && f.linkElement) {
+          value = await this.links.label(f.linkElement, raw);
+        } else if (widgetOf(f) === 'checkbox') {
+          value = this.i18n.t(raw ? 'common.yes' : 'common.no');
+        } else {
+          value = String(raw);
+        }
+        rows.push({ label: f.label, value, wide: widgetOf(f) === 'textarea' });
+      }
+      sections.push({ key: g.key, label: g.label, rows });
+    }
+    this.viewSections.set(sections);
+  }
+
+  startEdit(): void {
+    const rec = this.record();
+    if (!rec) {
+      return;
+    }
+    this.serverErrors.set({});
+    this.formValues.set({ ...rec.data });
+    this.editing.set(true);
+  }
+
+  private openCreateForm(schema: Schema): void {
+    const values: Record<string, any> = {};
+    if (schema.fields.some((f) => f.key === 'code_client')) {
+      values['code_client'] = 'auto';
+    }
+    // Prefill third-party link when creating a contact from a tiers card (?socid=)
+    const socid = this.route.snapshot.queryParamMap.get('socid');
+    if (socid && schema.fields.some((f) => f.key === 'fk_soc')) {
+      values['fk_soc'] = /^\d+$/.test(socid) ? Number(socid) : socid;
+    }
+    this.formValues.set(values);
+    this.editing.set(true);
+  }
+
+  cancel(): void {
+    if (this.isNew) {
+      void this.router.navigate(['/', this.element]);
+    } else {
+      this.editing.set(false);
+    }
+  }
+
+  async save(values: Record<string, any>): Promise<void> {
+    this.busy.set(true);
+    try {
+      if (this.isNew) {
+        const rec = await this.outbox.create(this.element, values);
+        this.notify();
+        await this.router.navigate(['/', this.element, rec.id], { replaceUrl: true });
+      } else {
+        await this.outbox.update(this.element, this.id()!, values);
+        this.notify();
+        this.editing.set(false);
+        this.record.set(await this.data.get(this.element, this.id()!));
+      }
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  private notify(): void {
+    this.snack.open(this.i18n.t(this.connectivity.online() ? 'obj.saved' : 'obj.savedOffline'), undefined, {
+      duration: 3000,
+    });
+  }
+
+  async remove(): Promise<void> {
+    const rec = this.record();
+    if (!rec) {
+      return;
+    }
+    const ok = await new Promise<boolean>((resolve) => {
+      this.dialog
+        .open(ConfirmDialogComponent, {
+          data: { message: this.i18n.t('obj.deleteConfirm', { name: this.title() }), confirmLabel: 'common.delete' },
+        })
+        .afterClosed()
+        .subscribe((r) => resolve(!!r));
+    });
+    if (!ok) {
+      return;
+    }
+    await this.outbox.remove(this.element, rec.id);
+    this.snack.open(this.i18n.t('obj.deleted'), undefined, { duration: 3000 });
+    await this.router.navigate(['/', this.element], { replaceUrl: true });
+  }
+}

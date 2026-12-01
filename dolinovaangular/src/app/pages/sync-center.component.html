@@ -1,0 +1,97 @@
+<div class="dn-head">
+  <h1>{{ 'sync.title' | t }}</h1>
+  <button mat-flat-button type="button" (click)="syncNow()" [disabled]="sync.pulling() || !connectivity.online()">
+    <mat-icon>refresh</mat-icon>{{ 'status.syncNow' | t }}
+  </button>
+</div>
+
+<p class="dn-last">
+  {{ 'sync.lastPull' | t }}:
+  @if (sync.lastPull(); as d) {
+    {{ d | date: 'medium' : undefined : locale() }}
+  } @else {
+    {{ 'status.never' | t }}
+  }
+</p>
+
+@if (rows().length === 0) {
+  <p class="dn-empty">{{ 'sync.empty' | t }}</p>
+}
+
+<div class="dn-ops">
+  @for (r of rows(); track r.op.opId) {
+    <mat-card appearance="outlined" [class]="'dn-op dn-' + r.status">
+      <mat-card-header>
+        <mat-card-title>
+          {{ ('sync.action.' + r.op.action) | t }} · {{ r.title }}
+        </mat-card-title>
+        <mat-card-subtitle>
+          {{ r.op.element }}
+          @if (isTemp(r.op)) {
+            · <span class="dn-mono">{{ r.op.localId }}</span>
+          }
+          · {{ 'sync.attempts' | t: { n: r.op.attempts } }}
+          · {{ r.op.createdAt | date: 'short' : undefined : locale() }}
+        </mat-card-subtitle>
+      </mat-card-header>
+      <mat-card-content>
+        <mat-chip-set>
+          <mat-chip highlighted>{{ ('sync.status.' + r.status) | t }}</mat-chip>
+          @if (r.op.dependsOn.length) {
+            <mat-chip><mat-icon matChipAvatar>link</mat-icon>{{ 'sync.dependsOn' | t }}</mat-chip>
+          }
+        </mat-chip-set>
+        @if (r.message) {
+          <p class="dn-msg">
+            @if (r.op.lastError?.field) {
+              <strong>{{ r.op.lastError?.field }}:</strong>
+            }
+            {{ r.message }}
+          </p>
+        }
+        @if (r.diffs.length) {
+          <table class="dn-diff">
+            <thead>
+              <tr>
+                <th></th>
+                <th>{{ 'sync.myVersion' | t }}</th>
+                <th>{{ 'sync.serverVersion' | t }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (d of r.diffs; track d.field) {
+                <tr>
+                  <td>{{ d.field }}</td>
+                  <td>{{ d.mine }}</td>
+                  <td>{{ d.server }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        }
+      </mat-card-content>
+      <mat-card-actions align="end">
+        @if (r.status === 'conflict') {
+          <button mat-stroked-button type="button" (click)="keepServer(r)">{{ 'sync.keepServer' | t }}</button>
+          <button mat-flat-button type="button" (click)="keepMine(r)">{{ 'sync.keepMine' | t }}</button>
+        } @else {
+          @if (canFix(r)) {
+            <button mat-stroked-button type="button" (click)="fix(r)">
+              <mat-icon>edit</mat-icon>{{ 'sync.fix' | t }}
+            </button>
+          }
+          @if (r.status === 'error') {
+            <button mat-stroked-button type="button" (click)="resend(r)">
+              <mat-icon>send</mat-icon>{{ 'sync.resend' | t }}
+            </button>
+          }
+          @if (r.status !== 'sending') {
+            <button mat-button type="button" class="dn-danger" (click)="abandon(r)">
+              {{ 'sync.abandon' | t }}
+            </button>
+          }
+        }
+      </mat-card-actions>
+    </mat-card>
+  }
+</div>

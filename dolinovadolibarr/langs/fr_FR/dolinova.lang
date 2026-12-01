@@ -1,0 +1,162 @@
+# Copyright (C) 2026 Aplose <https://www.aplose.fr>
+# GPL v3 or later
+
+# Module
+Module109100Name=DoliNova
+Module109100Desc=Interface moderne (PWA) hors ligne pour Dolibarr, pilotée par les métadonnées
+DoliNova=DoliNova
+ModuleDoliNovaName=DoliNova
+DoliNovaDescription=Interface moderne (PWA) hors ligne pour Dolibarr, pilotée par les métadonnées
+
+# Rights
+Permission10910001=Utiliser l'interface DoliNova
+Permission10910002=Appairer mes propres appareils
+Permission10910003=Gérer les appareils et invitations de tous les utilisateurs
+Permission10910004=Accéder à l'interface classique de Dolibarr (quand la redirection est active)
+Permission10910005=Paramétrer DoliNova
+DoliNovaRightUse=Utiliser l'interface DoliNova
+DoliNovaRightDevicePair=Appairer mes propres appareils
+DoliNovaRightDeviceManage=Gérer les appareils et invitations de tous les utilisateurs
+DoliNovaRightLegacy=Accéder à l'interface classique de Dolibarr (quand la redirection est active)
+DoliNovaRightAdmin=Paramétrer DoliNova
+
+# Menus
+DoliNovaDevices=Appareils
+DoliNovaSetup=Paramétrage
+
+# Cron jobs
+DoliNovaCronPurge=DoliNova : purge du journal d'idempotence et des suppressions
+DoliNovaCronDevices=DoliNova : révocation des appareils inactifs et purge des invitations expirées
+
+# Setup
+DoliNovaSetupPage=Paramétrage de DoliNova
+DoliNovaSetupGeneral=Général
+DoliNovaDefaultUI=Utiliser l'interface DoliNova par défaut
+DoliNovaRedirectLegacy=Rediriger les pages classiques (liste et fiche des tiers) vers DoliNova
+DoliNovaRedirectLegacyHelp=Les utilisateurs disposant du droit « Accéder à l'interface classique » ne sont jamais redirigés.
+DoliNovaInviteValidityDays=Validité d'une invitation (jours)
+DoliNovaDeviceInactivityDays=Révoquer les appareils inactifs depuis (jours)
+DoliNovaPairingMaxAttempts=Tentatives d'appairage échouées max par IP
+DoliNovaPairingAttemptWindow=Période de comptage des tentatives (secondes)
+DoliNovaOplogRetentionDays=Rétention du journal d'idempotence (jours)
+DoliNovaTombstoneRetentionDays=Rétention du journal des suppressions (jours)
+DoliNovaDeviceModeGroups=Identifiants des groupes autorisés à appairer (séparés par des virgules, vide = tous)
+DoliNovaSetupSaved=Paramétrage enregistré
+DoliNovaGatewayInfo=Version du contrat du gateway
+DoliNovaApiDisabledNote=DoliNova n'utilise jamais l'API REST de Dolibarr.
+DoliNovaOpenApp=Ouvrir DoliNova
+DoliNovaAppNotBuilt=L'application DoliNova n'a pas encore été construite (app/browser/ est vide).
+
+# Devices and invitations
+DoliNovaDevicesAndInvites=Appareils et invitations
+DoliNovaDevice=Appareil
+DoliNovaInvitations=Invitations
+DoliNovaNewInvite=Nouvelle invitation
+DoliNovaCreateInvite=Créer l'invitation
+DoliNovaInviteFor=Invitation pour l'utilisateur
+DoliNovaInviteCreated=Invitation créée
+DoliNovaInviteShownOnce=Le code d'appairage et le lien ne sont affichés qu'une seule fois. Copiez-les maintenant.
+DoliNovaPairingCode=Code d'appairage (6 chiffres)
+DoliNovaPairingLink=Lien d'appairage
+DoliNovaInviteExpiresOn=Expire le %s
+DoliNovaInviteStatusActive=Active
+DoliNovaInviteStatusUsed=Utilisée
+DoliNovaInviteStatusExpired=Expirée
+DoliNovaInviteStatusRevoked=Révoquée
+DoliNovaRevokeInvite=Révoquer l'invitation
+DoliNovaRevokeDevice=Révoquer l'appareil
+DoliNovaConfirmRevokeDevice=Révoquer cet appareil ? Il perdra l'accès au prochain contact et ses données locales seront effacées.
+DoliNovaConfirmRevokeInvite=Révoquer cette invitation ?
+DoliNovaDeviceRevoked=Appareil révoqué
+DoliNovaInviteRevoked=Invitation révoquée
+DoliNovaDeviceLabel=Libellé
+DoliNovaDevicePlatform=Plateforme
+DoliNovaDeviceLastSeen=Dernier contact
+DoliNovaDevicePairedOn=Appairé le
+DoliNovaDeviceStatusActive=Actif
+DoliNovaDeviceStatusRevoked=Révoqué
+DoliNovaNoDevices=Aucun appareil appairé
+DoliNovaNoInvites=Aucune invitation
+DoliNovaDeviceUser=Utilisateur
+DoliNovaStatus=Statut
+DoliNovaPairingNotAllowedForUser=Cet utilisateur n'est pas autorisé à appairer des appareils
+
+# Activation page
+DoliNovaActivateTitle=Installer DoliNova
+DoliNovaActivateInvalid=Invitation invalide ou expirée
+DoliNovaActivateInvalidHelp=Demandez un nouveau lien à votre administrateur.
+DoliNovaActivateAccount=Compte : %s
+DoliNovaActivateOpen=Ouvrir DoliNova
+DoliNovaActivateIosHelp=Sur iPhone / iPad : ouvrez cette page dans Safari, appuyez sur Partager puis « Sur l'écran d'accueil », et ouvrez DoliNova depuis l'icône.
+DoliNovaActivateAndroidHelp=Sur Android : utilisez « Installer l'application » dans le menu de Chrome, ou le bouton ci-dessous.
+DoliNovaActivateDesktopHelp=Ouvrez ce lien sur votre appareil mobile.
+DoliNovaActivateExpires=Expire le %s
+
+# Gateway errors (user facing)
+DoliNovaErrClientOutdated=Votre application DoliNova est obsolète, veuillez la recharger.
+DoliNovaErrUnknownAction=Action inconnue
+DoliNovaErrBadRequest=Requête invalide
+DoliNovaErrSessionExpired=Votre session a expiré
+DoliNovaErrCsrfInvalid=Jeton de sécurité invalide
+DoliNovaErrDeviceUnknown=Appareil inconnu
+DoliNovaErrDeviceRevoked=Cet appareil a été révoqué
+DoliNovaErrForbidden=Vous n'avez pas le droit de faire cette action
+DoliNovaErrModuleDisabled=Le module de cet objet est désactivé
+DoliNovaErrNotFound=Objet introuvable
+DoliNovaErrValidationFailed=Validation refusée
+DoliNovaErrConflict=L'objet a été modifié sur le serveur
+DoliNovaErrStatusForbids=Le statut de l'objet interdit cette action
+DoliNovaErrDependencyPending=Une opération précédente n'est pas encore appliquée
+DoliNovaErrDuplicate=Doublon détecté
+DoliNovaErrRateLimited=Trop de tentatives, réessayez plus tard
+DoliNovaErrDolibarrError=Erreur Dolibarr
+DoliNovaErrInternalError=Erreur interne
+DoliNovaErrModuleNotEnabled=Le module DoliNova n'est pas activé
+DoliNovaErrFieldRequired=Le champ %s est obligatoire
+DoliNovaErrUnknownField=Champ inconnu ou en lecture seule : %s
+
+# Objects (descriptor labels not present in Dolibarr core lang files)
+DoliNovaExtraFields=Attributs complémentaires
+DoliNovaThirdParties=Tiers
+DoliNovaContactThirdPartyHelp=Laissez vide pour un contact non rattaché à un tiers.
+
+# Multi-entity
+DoliNovaErrForbidden=Action non autorisée
+DoliNovaErrEntityUseMultiCompany=Le module MultiCompany est actif : créez et gérez les entités depuis MultiCompany.
+DoliNovaErrEntityMainActive=L'entité principale (1) ne peut pas être désactivée.
+
+# Dashboard
+DoliNovaDashKpiTiersTotal=Tiers
+DoliNovaDashKpiTiersCustomers=Clients
+DoliNovaDashKpiTiersProspects=Prospects
+DoliNovaDashKpiTiersSuppliers=Fournisseurs
+DoliNovaDashKpiContactsTotal=Contacts
+DoliNovaDashKpiContactsOrphan=Contacts sans tiers
+DoliNovaDashChartTiersByType=Tiers par type
+DoliNovaDashChartTiersMonthly=Créations de tiers (12 mois)
+DoliNovaDashChartContactsMonthly=Créations de contacts (12 mois)
+
+# Users / groups / permissions
+DoliNovaErrUserSelfDisable=Vous ne pouvez pas désactiver votre propre compte
+DoliNovaErrUserSelfDelete=Vous ne pouvez pas supprimer votre propre compte
+DoliNovaUsers=Utilisateurs
+DoliNovaGroups=Groupes
+DoliNovaPerms=Permissions
+DoliNovaPermsAdvanced=Permissions avancées
+DoliNovaErrModuleProtected=Ce module ne peut pas être désactivé depuis DoliNova
+
+# Left-nav groups
+DoliNovaMenuCrm=CRM
+DoliNovaMenuSales=Commercial
+DoliNovaMenuBilling=Facturation
+DoliNovaMenuLogistics=Logistique
+DoliNovaMenuPurchasing=Achats
+DoliNovaMenuProjects=Projets
+DoliNovaMenuHr=RH
+DoliNovaMenuAdmin=Administration
+DoliNovaMenuOther=Autres
+DoliNovaMenuSettings=Paramétrage
+DoliNovaErrModuleMissingDepends=Dépendances manquantes : %s
+DoliNovaErrModuleConflict=Conflit avec le module %s
+DoliNovaErrModuleRequiredBy=Requis par : %s
+DoliNovaErrNoGeneratedConfig=Pas de configuration générée pour ce module

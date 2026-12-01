@@ -46,7 +46,7 @@ Start with the specification: [docs/cahier-des-charges/00-sommaire.md](docs/cahi
 
 ## Status
 
-📐 Specification phase — no production code yet. Contributions and feedback welcome through issues.
+📐 Lot 0 in progress — module + gateway + env dolinovadev operational; Angular PWA building. Contributions and feedback welcome through issues.
 
 ## License
 

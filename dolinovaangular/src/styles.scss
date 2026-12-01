@@ -1,0 +1,74 @@
+@use '@angular/material' as mat;
+// Roboto + Material Icons are bundled locally via angular.json "styles" (no CDN).
+
+html {
+  height: 100%;
+  // Material 3 theme (single light theme in lot 0).
+  @include mat.theme(
+    (
+      color: (
+        primary: mat.$azure-palette,
+        tertiary: mat.$blue-palette,
+      ),
+      typography: Roboto,
+      density: 0,
+    )
+  );
+}
+
+body {
+  color-scheme: light;
+  background-color: var(--mat-sys-surface);
+  color: var(--mat-sys-on-surface);
+  font: var(--mat-sys-body-medium);
+  margin: 0;
+  height: 100%;
+  scrollbar-gutter: stable;
+}
+
+/* Theme overlays (Nova = Material default; Nuit / Contraste tweak surfaces). */
+html[data-dn-theme='nuit'] {
+  color-scheme: dark;
+  --mat-sys-surface: #12141a;
+  --mat-sys-on-surface: #e8eaed;
+  --mat-sys-on-surface-variant: #b0b3b8;
+  --mat-sys-primary: var(--dn-brand-primary, #90caf9);
+  --mat-sys-secondary-container: #1e3a5f;
+  body {
+    background-color: #12141a;
+    color: #e8eaed;
+  }
+}
+
+html[data-dn-theme='contraste'] {
+  --mat-sys-surface: #ffffff;
+  --mat-sys-on-surface: #000000;
+  --mat-sys-on-surface-variant: #111111;
+  --mat-sys-primary: #000000;
+  --mat-sys-on-primary: #ffffff;
+  --mat-sys-outline: #000000;
+  body {
+    background-color: #ffffff;
+    color: #000000;
+  }
+  a,
+  button {
+    outline-offset: 2px;
+  }
+}
+
+.material-icons {
+  font-family: 'Material Icons';
+  font-weight: normal;
+  font-style: normal;
+  font-size: 24px;
+  line-height: 1;
+  letter-spacing: normal;
+  text-transform: none;
+  display: inline-block;
+  white-space: nowrap;
+  word-wrap: normal;
+  direction: ltr;
+  font-feature-settings: 'liga';
+  -webkit-font-smoothing: antialiased;
+}

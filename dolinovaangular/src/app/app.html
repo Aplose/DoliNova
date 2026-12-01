@@ -1,0 +1,241 @@
+<mat-sidenav-container class="dn-container" [class.dn-has-bottom]="narrow()">
+  <mat-sidenav
+    [mode]="narrow() ? 'over' : 'side'"
+    [opened]="!narrow() || drawerOpen()"
+    (closedStart)="drawerOpen.set(false)"
+    class="dn-sidenav"
+  >
+    <div class="dn-brand">
+      <img src="icons/icon48.png" alt="" width="32" height="32" />
+      <span>{{ brandTitle() }}</span>
+    </div>
+    <div class="dn-nav-scroll">
+      <mat-nav-list>
+        <a mat-list-item routerLink="/home" routerLinkActive="dn-active" (click)="onNavigate()">
+          <mat-icon matListItemIcon>dashboard</mat-icon>
+          <span matListItemTitle>{{ 'nav.home' | t }}</span>
+        </a>
+      </mat-nav-list>
+
+      <mat-accordion class="dn-nav-accordion" displayMode="flat" [multi]="false">
+        @for (g of menuGroups(); track g.id) {
+          <mat-expansion-panel
+            [expanded]="expandedGroup() === g.id"
+            (opened)="onGroupOpened(g.id)"
+            (closed)="onGroupClosed(g.id)"
+          >
+            <mat-expansion-panel-header>
+              <mat-panel-title>
+                <mat-icon class="dn-group-icon">{{ g.icon || 'folder' }}</mat-icon>
+                <span>{{ g.label }}</span>
+              </mat-panel-title>
+            </mat-expansion-panel-header>
+            <mat-nav-list dense>
+              @for (m of g.items; track m.id) {
+                <a
+                  mat-list-item
+                  [routerLink]="m.route"
+                  routerLinkActive="dn-active"
+                  (click)="onNavigate()"
+                >
+                  <mat-icon matListItemIcon>{{ m.icon || 'chevron_right' }}</mat-icon>
+                  <span matListItemTitle>{{ m.label }}</span>
+                </a>
+              }
+            </mat-nav-list>
+          </mat-expansion-panel>
+        }
+      </mat-accordion>
+
+      <mat-nav-list>
+        <a mat-list-item routerLink="/sync" routerLinkActive="dn-active" (click)="onNavigate()">
+          <mat-icon matListItemIcon>sync</mat-icon>
+          <span matListItemTitle>{{ 'nav.syncCenter' | t }}</span>
+        </a>
+        @if (gateway.mode() === 'device' || !narrow()) {
+          <a mat-list-item routerLink="/pair" routerLinkActive="dn-active" (click)="onNavigate()">
+            <mat-icon matListItemIcon>qr_code_2</mat-icon>
+            <span matListItemTitle>{{ 'nav.pairing' | t }}</span>
+          </a>
+        }
+        @if (canUseClassic()) {
+          <a mat-list-item [href]="classicHomeUrl()" target="_blank" rel="noopener">
+            <mat-icon matListItemIcon>open_in_browser</mat-icon>
+            <span matListItemTitle>{{ 'nav.classic' | t }}</span>
+          </a>
+        }
+      </mat-nav-list>
+    </div>
+    <div class="dn-side-footer">
+      @if (pwa.canInstall()) {
+        <button mat-stroked-button type="button" (click)="pwa.install()">
+          <mat-icon>install_mobile</mat-icon>
+          {{ 'app.install' | t }}
+        </button>
+      } @else if (pwa.iosHint()) {
+        <p class="dn-hint">{{ 'app.installIosHint' | t }}</p>
+      }
+      <button mat-button type="button" (click)="toggleLang()">
+        <mat-icon>language</mat-icon>
+        {{ i18n.lang() === 'fr' ? 'English' : 'Français' }}
+      </button>
+      <small class="dn-version">v{{ version }}</small>
+    </div>
+  </mat-sidenav>
+
+  <mat-sidenav-content class="dn-content">
+    <mat-toolbar color="primary" class="dn-toolbar">
+      @if (narrow()) {
+        <button mat-icon-button type="button" (click)="toggleDrawer()" [attr.aria-label]="'app.menu' | t">
+          <mat-icon>menu</mat-icon>
+        </button>
+      }
+      <span class="dn-title">{{ brandTitle() }}</span>
+      <span class="dn-spacer"></span>
+      <button
+        mat-icon-button
+        type="button"
+        (click)="theme.cycle()"
+        [matTooltip]="'theme.cycle' | t"
+        [attr.aria-label]="'theme.cycle' | t"
+      >
+        <mat-icon>contrast</mat-icon>
+      </button>
+
+      <span
+        class="dn-status"
+        [class.dn-offline]="!connectivity.online()"
+        [matTooltip]="(connectivity.online() ? 'status.online' : 'status.offline') | t"
+      >
+        <mat-icon>{{ connectivity.online() ? 'cloud_done' : 'cloud_off' }}</mat-icon>
+        @if (!narrow()) {
+          <span>{{ (connectivity.online() ? 'status.online' : 'status.offline') | t }}</span>
+        }
+      </span>
+
+      <a
+        mat-icon-button
+        routerLink="/sync"
+        class="dn-pending"
+        [class.dn-problem]="problemCount() > 0"
+        [matTooltip]="'status.pending' | t: { n: outbox.pendingCount() }"
+        [attr.aria-label]="'nav.syncCenter' | t"
+      >
+        <mat-icon
+          [matBadge]="outbox.pendingCount()"
+          [matBadgeHidden]="outbox.pendingCount() === 0"
+          matBadgeSize="small"
+          [matBadgeColor]="problemCount() > 0 ? 'warn' : 'accent'"
+          >{{ busy() ? 'sync' : 'sync_alt' }}</mat-icon
+        >
+      </a>
+      <button
+        mat-icon-button
+        type="button"
+        (click)="syncNow()"
+        [disabled]="busy() || !connectivity.online()"
+        [matTooltip]="'status.syncNow' | t"
+        [attr.aria-label]="'status.syncNow' | t"
+      >
+        <mat-icon [class.dn-spin]="busy()">refresh</mat-icon>
+      </button>
+
+      @if (userLabel()) {
+        <button
+          mat-button
+          type="button"
+          class="dn-user"
+          [matMenuTriggerFor]="userMenu"
+          [matTooltip]="userTooltip()"
+        >
+          <mat-icon>account_circle</mat-icon>
+          @if (!narrow()) {
+            <span class="dn-user-text">
+              <strong>{{ userLabel() }}</strong>
+              @if (entityLabel()) {
+                <small>{{ entityLabel() }}</small>
+              }
+            </span>
+          }
+        </button>
+        <mat-menu #userMenu="matMenu">
+          <div class="dn-user-menu-head" mat-menu-item disabled>
+            <div>{{ userLabel() }}</div>
+            @if (entityLabel()) {
+              <small>{{ entityLabel() }}</small>
+            }
+            @if (gateway.mode() === 'device' && deviceLabel()) {
+              <small>{{ 'user.device' | t: { label: deviceLabel()! } }}</small>
+            }
+          </div>
+          @if (canSwitchEntity()) {
+            <div class="dn-user-menu-note" mat-menu-item disabled>
+              <small>{{ 'entity.switch' | t }}</small>
+            </div>
+            @for (e of entities(); track e.id) {
+              <button
+                mat-menu-item
+                type="button"
+                [disabled]="!!e.isCurrent || e.active === false"
+                (click)="switchEntity(e.id)"
+              >
+                <mat-icon>{{ e.isCurrent ? 'check' : 'apartment' }}</mat-icon>
+                <span>{{ e.label }}</span>
+              </button>
+            }
+          }
+          @if (canLogout()) {
+            <button mat-menu-item type="button" (click)="logout()">
+              <mat-icon>logout</mat-icon>
+              <span>{{ 'user.logout' | t }}</span>
+            </button>
+          } @else {
+            <div class="dn-user-menu-note" mat-menu-item disabled>
+              <small>{{ 'user.noLogoutDevice' | t }}</small>
+            </div>
+          }
+        </mat-menu>
+      } @else if (gateway.mode() === 'session') {
+        <button mat-button type="button" (click)="login()">
+          <mat-icon>login</mat-icon>
+          {{ 'banner.login' | t }}
+        </button>
+      }
+    </mat-toolbar>
+
+    @if (gateway.sessionExpired()) {
+      <div class="dn-banner dn-warn" role="alert">
+        <mat-icon>lock_clock</mat-icon>
+        <span>{{ 'banner.sessionExpired' | t }}</span>
+        <button mat-button type="button" (click)="login()">{{ 'banner.login' | t }}</button>
+        <button mat-button type="button" (click)="dismissSessionBanner()">{{ 'banner.dismiss' | t }}</button>
+      </div>
+    }
+    @if (gateway.clientOutdated()) {
+      <div class="dn-banner dn-error" role="alert">
+        <mat-icon>system_update</mat-icon>
+        <span>{{ 'banner.outdated' | t }}</span>
+        <button mat-button type="button" (click)="update()">{{ 'banner.update' | t }}</button>
+      </div>
+    }
+
+    <main class="dn-main">
+      <router-outlet />
+    </main>
+
+    @if (narrow()) {
+      <nav class="dn-bottom" aria-label="Navigation">
+        @for (item of bottomItems(); track item.route) {
+          <a [routerLink]="item.route" routerLinkActive="active">
+            <mat-icon>{{ item.icon }}</mat-icon>
+            <span>{{ item.labelKey ? (item.labelKey | t) : item.label }}</span>
+          </a>
+        }
+      </nav>
+    }
+  </mat-sidenav-content>
+</mat-sidenav-container>
+
+@if (gateway.deviceRevoked()) {
+  <dn-revoked />
+}
