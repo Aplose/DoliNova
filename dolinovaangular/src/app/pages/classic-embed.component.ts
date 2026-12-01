@@ -1,10 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { map } from 'rxjs';
+import { AdminAjaxService } from '../core/admin-ajax.service';
 import { ConnectivityService } from '../core/connectivity.service';
 import { TranslatePipe } from '../i18n/i18n.service';
 
@@ -69,6 +70,7 @@ import { TranslatePipe } from '../i18n/i18n.service';
 export class ClassicEmbedComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly sanitizer = inject(DomSanitizer);
+  private readonly ajax = inject(AdminAjaxService);
   readonly connectivity = inject(ConnectivityService);
 
   private readonly rawUrl = toSignal(this.route.queryParamMap.pipe(map((q) => q.get('u') || '')), {
@@ -84,7 +86,7 @@ export class ClassicEmbedComponent {
       return null;
     }
     try {
-      const u = new URL(raw, document.baseURI);
+      const u = new URL(raw, location.origin);
       if (u.origin !== location.origin) {
         return null;
       }
@@ -96,4 +98,18 @@ export class ClassicEmbedComponent {
       return null;
     }
   });
+
+  constructor() {
+    // MOD-31: count each classic embed open (fire-and-forget)
+    effect(() => {
+      const raw = this.rawUrl();
+      const online = this.connectivity.online();
+      if (!raw || !online) {
+        return;
+      }
+      untracked(() => {
+        void this.ajax.post('parametrage', 'track-classic', { url: raw }).catch(() => undefined);
+      });
+    });
+  }
 }

@@ -105,12 +105,19 @@ class DoliNovaDeviceAdminService
 	 */
 	public function createInvite($fk_user = 0)
 	{
+		global $conf;
+
 		if (!$this->canAccess()) {
 			throw new DoliNovaException('FORBIDDEN', $this->langs->transnoentitiesnoconv('DoliNovaErrForbidden'));
 		}
 		$targetId = $this->canManageAll() && $fk_user > 0 ? (int) $fk_user : (int) $this->user->id;
 		$target = new User($this->db);
 		if ($target->fetch($targetId) <= 0 || (int) $target->statut !== 1) {
+			throw new DoliNovaException('VALIDATION_FAILED', $this->langs->transnoentitiesnoconv('DoliNovaPairingNotAllowedForUser'));
+		}
+		// Invite only users of the current entity (or global entity=0 users).
+		$targetEntity = (int) $target->entity;
+		if ($targetEntity !== 0 && $targetEntity !== (int) $conf->entity) {
 			throw new DoliNovaException('VALIDATION_FAILED', $this->langs->transnoentitiesnoconv('DoliNovaPairingNotAllowedForUser'));
 		}
 		dolinova_compat()->loadRights($target);

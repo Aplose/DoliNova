@@ -52,6 +52,10 @@
           <mat-icon matListItemIcon>sync</mat-icon>
           <span matListItemTitle>{{ 'nav.syncCenter' | t }}</span>
         </a>
+        <a mat-list-item routerLink="/whats-new" routerLinkActive="dn-active" (click)="onNavigate()">
+          <mat-icon matListItemIcon>new_releases</mat-icon>
+          <span matListItemTitle>{{ 'nav.whatsNew' | t }}</span>
+        </a>
         @if (gateway.mode() === 'device' || !narrow()) {
           <a mat-list-item routerLink="/pair" routerLinkActive="dn-active" (click)="onNavigate()">
             <mat-icon matListItemIcon>qr_code_2</mat-icon>
@@ -59,7 +63,13 @@
           </a>
         }
         @if (canUseClassic()) {
-          <a mat-list-item [href]="classicHomeUrl()" target="_blank" rel="noopener">
+          <a
+            mat-list-item
+            routerLink="/classic"
+            [queryParams]="{ u: classicHomeUrl(), title: ('nav.classic' | t) }"
+            routerLinkActive="dn-active"
+            (click)="onNavigate()"
+          >
             <mat-icon matListItemIcon>open_in_browser</mat-icon>
             <span matListItemTitle>{{ 'nav.classic' | t }}</span>
           </a>

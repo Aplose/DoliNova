@@ -56,6 +56,8 @@ class DoliNovaContactHandler extends DoliNovaObjectHandler
 		foreach ($p['props'] as $prop => $value) {
 			$object->$prop = $value;
 		}
+		global $conf;
+		$object->entity = (int) $conf->entity;
 		$this->applySocid($object, $p);
 
 		if (!isset($object->status) && !isset($object->statut)) {
@@ -166,6 +168,7 @@ class DoliNovaContactHandler extends DoliNovaObjectHandler
 			$object->fk_soc = $onUpdate ? -1 : 0;
 			return;
 		}
+		$this->svc->assertLinkVisible('societe', (int) $socid, 'fk_soc');
 		$object->socid = (int) $socid;
 		$object->fk_soc = (int) $socid;
 	}

@@ -25,6 +25,7 @@
   <mat-card appearance="outlined">
     <mat-card-content>
       <p>{{ 'pair.intro' | t }}</p>
+      <p class="dn-hint">{{ 'pair.entityNote' | t }}</p>
       @if (inviteDetected()) {
         <p class="dn-ok"><mat-icon>check_circle</mat-icon>{{ 'pair.inviteDetected' | t }}</p>
       }

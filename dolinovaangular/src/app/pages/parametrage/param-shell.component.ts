@@ -18,6 +18,8 @@ import { I18nService, TranslatePipe } from '../../i18n/i18n.service';
       <nav class="dn-param-nav" aria-label="Paramétrage">
         <a routerLink="/parametrage/general" routerLinkActive="active">{{ 'param.general' | t }}</a>
         <a routerLink="/parametrage/modules" routerLinkActive="active">{{ 'param.modules' | t }}</a>
+        <a routerLink="/users" routerLinkActive="active">{{ 'users.title' | t }}</a>
+        <a routerLink="/groups" routerLinkActive="active">{{ 'groups.title' | t }}</a>
         <a routerLink="/parametrage/dashboard" routerLinkActive="active">{{ 'param.dashboard' | t }}</a>
         @if (canManageEntities()) {
           <a routerLink="/parametrage/entities" routerLinkActive="active">{{ 'param.entities' | t }}</a>

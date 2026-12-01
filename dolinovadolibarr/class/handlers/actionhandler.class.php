@@ -53,8 +53,13 @@ class DoliNovaActionHandler extends DoliNovaObjectHandler
 		foreach ($p['props'] as $prop => $value) {
 			$object->$prop = $value;
 		}
+		global $conf;
+		$object->entity = (int) $conf->entity;
 		if (array_key_exists('fk_soc', $p['columns']) || array_key_exists('socid', $p['props'])) {
 			$socid = isset($p['props']['socid']) ? (int) $p['props']['socid'] : (int) $p['columns']['fk_soc'];
+			if ($socid > 0) {
+				$this->svc->assertLinkVisible('societe', $socid, 'fk_soc');
+			}
 			$object->socid = $socid;
 			$object->fk_soc = $socid;
 		}
@@ -114,6 +119,9 @@ class DoliNovaActionHandler extends DoliNovaObjectHandler
 		}
 		if (array_key_exists('fk_soc', $values) || array_key_exists('socid', $p['props'])) {
 			$socid = isset($p['props']['socid']) ? (int) $p['props']['socid'] : (int) $p['columns']['fk_soc'];
+			if ($socid > 0) {
+				$this->svc->assertLinkVisible('societe', $socid, 'fk_soc');
+			}
 			$object->socid = $socid;
 			$object->fk_soc = $socid;
 		}

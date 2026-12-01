@@ -60,6 +60,12 @@ function dolinova_menu_groups_def()
 			'icon' => 'account_tree',
 			'position' => 60,
 		),
+		'support' => array(
+			'id' => 'support',
+			'labelKey' => 'DoliNovaMenuSupport',
+			'icon' => 'support_agent',
+			'position' => 65,
+		),
 		'hr' => array(
 			'id' => 'hr',
 			'labelKey' => 'DoliNovaMenuHr',

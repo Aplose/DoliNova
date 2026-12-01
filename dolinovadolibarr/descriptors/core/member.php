@@ -1,0 +1,38 @@
+<?php
+return array(
+	'element' => 'member',
+	'class' => 'Adherent',
+	'classfile' => 'adherents/class/adherent.class.php',
+	'module' => 'adherent',
+	'label' => 'Member',
+	'labelPlural' => 'Members',
+	'icon' => 'card_membership',
+	'refField' => 'ref',
+	'titleFields' => array('lastname', 'firstname'),
+	'searchFields' => array('ref', 'lastname', 'firstname', 'email', 'login'),
+	'langs' => array('members'),
+	'rights' => array(
+		'read' => array('adherent', 'lire'),
+		'create' => array('adherent', 'creer'),
+		'update' => array('adherent', 'creer'),
+		'delete' => array('adherent', 'supprimer'),
+	),
+	'triggers' => array('create' => 'MEMBER_CREATE', 'update' => 'MEMBER_MODIFY', 'delete' => 'MEMBER_DELETE'),
+	'hookContexts' => array('membercard', 'globalcard'),
+	'menu' => array('id' => 'members', 'route' => '/member', 'position' => 40, 'group' => 'crm'),
+	'sections' => array(
+		array('key' => 'main', 'label' => 'General', 'position' => 10),
+		array('key' => 'contact', 'label' => 'Contact', 'position' => 20),
+	),
+	'fields' => array(
+		'ref' => array('visible' => 1, 'section' => 'main', 'readonly' => 1, 'contexts' => 'list,card'),
+		'lastname' => array('required' => 1, 'visible' => 1, 'section' => 'main', 'contexts' => 'list,card,create,edit'),
+		'firstname' => array('visible' => 1, 'section' => 'main', 'contexts' => 'list,card,create,edit'),
+		'fk_adherent_type' => array('required' => 1, 'visible' => 1, 'section' => 'main', 'widget' => 'number', 'label' => 'MemberType', 'contexts' => 'list,card,create,edit'),
+		'email' => array('visible' => 1, 'section' => 'contact', 'widget' => 'email', 'contexts' => 'list,card,create,edit'),
+		'phone' => array('visible' => 1, 'section' => 'contact', 'widget' => 'phone', 'contexts' => 'card,create,edit'),
+		'statut' => array('visible' => 1, 'section' => 'main', 'widget' => 'status', 'readonly' => 1, 'label' => 'Status', 'contexts' => 'list,card'),
+	),
+	'listDefaults' => array('columns' => array('ref', 'lastname', 'firstname', 'email', 'statut'), 'sort' => array('lastname', 'asc')),
+	'offline' => array('allowed' => true, 'defaultScope' => 'all'),
+);

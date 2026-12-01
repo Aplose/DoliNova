@@ -19,34 +19,39 @@
 
 ## Target versions
 
-- **Dolibarr 24.0.x** (latest stable at project start: 24.0.4, 25 Nov 2026), forward-compatible with **25.0** (develop).
-- **Angular**: latest stable major at kick-off, upgraded every 6 months with `ng update`.
+- **Dolibarr 24.0.x** (latest stable at project start: 24.0.4), forward-compatible with **25.0** (develop).
+- **Angular**: latest stable major, upgraded regularly with `ng update`.
 
 ## Repository layout
 
-The repository keeps three independent parts:
-
 ```
 dolinovadolibarr/   Dolibarr module = content of htdocs/custom/dolinova/
-                    (descriptor, AJAX gateway, device endpoint, SQL, compat layer, admin)
-dolinovaangular/    Angular PWA source; `ng build` outputs into dolinovadolibarr/app/browser/
-docs/               Project documentation
-  cahier-des-charges/   Full functional & technical specification (FR)
-  adr/                  Architecture Decision Records
-  specifications/       Detailed, normative specs (gateway contract, SQL, module descriptor, lot 0)
-  registre-proxys.md    Business logic taken from Dolibarr pages
-schemas/            JSON schemas (module manifest)
+dolinovaangular/    Angular PWA source; `ng build` → dolinovadolibarr/app/browser/
+docs/               Project documentation + VitePress site (`npm run docs:build`)
+scripts/            Packaging (`build-module-zip.sh` → dist/module_dolinova-*.zip)
 ```
-
-`dolinovadolibarr/` never depends on `dolinovaangular/` sources, only on its build output; `dolinovaangular/` only talks to `dolinovadolibarr/` through the versioned gateway contract.
 
 ## Documentation
 
-Start with the specification: [docs/cahier-des-charges/00-sommaire.md](docs/cahier-des-charges/00-sommaire.md)
+| Audience | Link |
+|---|---|
+| Users | [docs/guide-utilisateur/](docs/guide-utilisateur/README.md) |
+| Administrators | [docs/guide-administrateur/](docs/guide-administrateur/README.md) |
+| Developers | [docs/guide-developpeur/](docs/guide-developpeur/README.md) |
+| Spec / ADR | [docs/cahier-des-charges/00-sommaire.md](docs/cahier-des-charges/00-sommaire.md) |
+
+Build the static site: `cd docs && npm ci && npm run docs:build`
+
+## Packaging
+
+```bash
+cd dolinovaangular && npm ci && npm run build
+./scripts/build-module-zip.sh   # → dist/module_dolinova-<version>.zip (root folder: dolinova/)
+```
 
 ## Status
 
-📐 Lot 0 in progress — module + gateway + env dolinovadev operational; Angular PWA building. Contributions and feedback welcome through issues.
+🚀 **Lots 0–6 livrés** ; **Lot 5 (OBJ-02) clos** ; **Lot 7 (diffusion) en cours** — guides, site docs, zip Dolistore/GitHub, écran Nouveautés. Release publique taguée après validation.
 
 ## License
 

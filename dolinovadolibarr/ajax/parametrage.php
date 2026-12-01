@@ -142,4 +142,22 @@ if ($action === 'save-fields-layout') {
 	dolinova_json_exit($result, !empty($result['success']) ? 200 : 400);
 }
 
+// MOD-31 — classic embed usage (any user with dolinova.use may track; admins read stats)
+if ($action === 'track-classic') {
+	if (!$user->hasRight('dolinova', 'use')) {
+		dolinova_json_exit(array('success' => false, 'error' => 'FORBIDDEN'), 403);
+	}
+	dol_include_once('/dolinova/lib/dolinova_classic_stats.lib.php');
+	$url = isset($body['url']) ? (string) $body['url'] : '';
+	dolinova_json_exit(dolinova_classic_stats_track($db, $url));
+}
+
+if ($action === 'get-classic-stats') {
+	if (!dolinova_user_is_admin_cfg()) {
+		dolinova_json_exit(array('success' => false, 'error' => 'FORBIDDEN'), 403);
+	}
+	dol_include_once('/dolinova/lib/dolinova_classic_stats.lib.php');
+	dolinova_json_exit(dolinova_classic_stats_list());
+}
+
 dolinova_json_exit(array('success' => false, 'error' => 'UNKNOWN_ACTION'), 400);

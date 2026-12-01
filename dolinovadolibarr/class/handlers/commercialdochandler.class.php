@@ -172,6 +172,7 @@ abstract class DoliNovaCommercialDocHandler extends DoliNovaObjectHandler
 			$object->fk_soc = 0;
 			return;
 		}
+		$this->svc->assertLinkVisible('societe', (int) $socid, 'fk_soc');
 		$object->socid = (int) $socid;
 		$object->fk_soc = (int) $socid;
 	}

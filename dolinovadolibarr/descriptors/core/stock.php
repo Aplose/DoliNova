@@ -1,0 +1,38 @@
+<?php
+return array(
+	'element' => 'stock',
+	'class' => 'Entrepot',
+	'classfile' => 'product/stock/class/entrepot.class.php',
+	'module' => 'stock',
+	'label' => 'Warehouse',
+	'labelPlural' => 'Warehouses',
+	'icon' => 'warehouse',
+	'refField' => 'ref',
+	'titleFields' => array('ref', 'lieu'),
+	'searchFields' => array('ref', 'lieu', 'description', 'town'),
+	'langs' => array('stocks'),
+	'rights' => array(
+		'read' => array('stock', 'lire'),
+		'create' => array('stock', 'creer'),
+		'update' => array('stock', 'creer'),
+		'delete' => array('stock', 'supprimer'),
+	),
+	'triggers' => array('create' => 'STOCK_WAREHOUSE_CREATE', 'update' => 'STOCK_WAREHOUSE_MODIFY', 'delete' => 'STOCK_WAREHOUSE_DELETE'),
+	'hookContexts' => array('warehousecard', 'globalcard'),
+	'menu' => array('id' => 'warehouses', 'route' => '/stock', 'position' => 10, 'group' => 'logistics'),
+	'sections' => array(
+		array('key' => 'main', 'label' => 'General', 'position' => 10),
+		array('key' => 'address', 'label' => 'Address', 'position' => 20),
+	),
+	'fields' => array(
+		'ref' => array('required' => 1, 'visible' => 1, 'section' => 'main', 'property' => 'label', 'contexts' => 'list,card,create,edit'),
+		'lieu' => array('visible' => 1, 'section' => 'main', 'label' => 'LocationSummary', 'contexts' => 'list,card,create,edit'),
+		'description' => array('visible' => 1, 'section' => 'main', 'widget' => 'textarea', 'contexts' => 'card,create,edit'),
+		'address' => array('visible' => 1, 'section' => 'address', 'widget' => 'textarea', 'contexts' => 'card,create,edit'),
+		'zip' => array('visible' => 1, 'section' => 'address', 'contexts' => 'card,create,edit'),
+		'town' => array('visible' => 1, 'section' => 'address', 'contexts' => 'list,card,create,edit'),
+		'statut' => array('visible' => 1, 'section' => 'main', 'widget' => 'status', 'options' => array(0 => 'Closed', 1 => 'Opened'), 'default' => 1, 'label' => 'Status', 'contexts' => 'list,card,edit'),
+	),
+	'listDefaults' => array('columns' => array('ref', 'lieu', 'town', 'statut'), 'sort' => array('ref', 'asc')),
+	'offline' => array('allowed' => true, 'defaultScope' => 'active', 'statusField' => 'statut'),
+);

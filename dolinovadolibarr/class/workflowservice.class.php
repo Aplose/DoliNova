@@ -195,7 +195,7 @@ class DoliNovaWorkflowService
 			throw new DoliNovaException('DOLIBARR_ERROR', $this->langs->transnoentitiesnoconv('ErrorFailToCreateFile'));
 		}
 
-		$full = DOL_DATA_ROOT.'/'.$rel;
+		$full = dolinova_resolve_doc_path($object);
 		$filename = basename($rel);
 		$downloadUrl = dol_buildpath('/dolinova/ajax/document.php', 1).'?element='.urlencode($descriptor['element']).'&id='.((int) $object->id);
 
@@ -206,7 +206,7 @@ class DoliNovaWorkflowService
 			'url' => $downloadUrl,
 		);
 
-		if (is_readable($full) && filesize($full) > 0 && filesize($full) < 2 * 1024 * 1024) {
+		if ($full !== '' && is_readable($full) && filesize($full) > 0 && filesize($full) < 2 * 1024 * 1024) {
 			$out['contentBase64'] = base64_encode((string) file_get_contents($full));
 			$out['mime'] = 'application/pdf';
 		}
@@ -253,8 +253,8 @@ class DoliNovaWorkflowService
 				$object->fetch($object->id);
 			}
 			if (!empty($object->last_main_doc)) {
-				$full = DOL_DATA_ROOT.'/'.$object->last_main_doc;
-				if (is_readable($full)) {
+				$full = dolinova_resolve_doc_path($object);
+				if ($full !== '' && is_readable($full)) {
 					$filepath[] = $full;
 					$filename[] = basename($object->last_main_doc);
 					$mimetype[] = 'application/pdf';

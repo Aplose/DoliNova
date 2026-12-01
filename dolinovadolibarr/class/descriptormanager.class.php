@@ -419,8 +419,12 @@ class DoliNovaDescriptorManager
 			$labelKey = isset($desc['label']) ? $desc['label'] : (isset($core['label']) ? $core['label'] : $key);
 			$label = $this->resolveFieldLabel($labelKey, $labelsMap);
 
-			// Required (a descriptor can only harden $fields)
-			$required = !empty($desc['required']) || (isset($core['notnull']) && (int) $core['notnull'] === 1 && !array_key_exists('default', $core));
+			// Required: explicit descriptor wins (Lot 4 needs to soften spurious notnull on create forms).
+			if (array_key_exists('required', $desc)) {
+				$required = !empty($desc['required']);
+			} else {
+				$required = (isset($core['notnull']) && (int) $core['notnull'] === 1 && !array_key_exists('default', $core));
+			}
 			if ($technical) {
 				$required = !empty($desc['required']);
 			}
@@ -698,6 +702,11 @@ class DoliNovaDescriptorManager
 			'date_commande' => 'date',
 			'datef' => 'date',
 			'percent' => 'percentage',
+			'fk_projet' => 'fk_project',
+			'dateo' => 'date_start',
+			'datee' => 'date_end',
+			'fk_commercial_signature' => 'commercial_signature_id',
+			'fk_commercial_suivi' => 'commercial_suivi_id',
 		);
 		if (isset($aliases[$key])) {
 			return $aliases[$key];

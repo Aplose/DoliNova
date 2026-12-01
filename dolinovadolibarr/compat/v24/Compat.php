@@ -116,6 +116,62 @@ class DoliNovaCompatV24 implements DoliNovaCompatInterface
 				}
 			}
 		}
+		// Lot 4 objects with incomplete / empty $fields
+		if ($element === 'project_task' || $element === 'task') {
+			// Real columns of llx_projet_task (PHP props differ: fk_project, date_start, date_end).
+			$inject = array(
+				'rowid' => array('type' => 'integer', 'label' => 'Id', 'enabled' => 1, 'visible' => -1, 'position' => 0, 'notnull' => 1),
+				'ref' => array('type' => 'varchar(50)', 'label' => 'Ref', 'enabled' => 1, 'visible' => 1, 'position' => 1, 'notnull' => 1),
+				'label' => array('type' => 'varchar(255)', 'label' => 'Label', 'enabled' => 1, 'visible' => 1, 'position' => 10, 'notnull' => 1),
+				'fk_projet' => array('type' => 'integer:Project:projet/class/project.class.php', 'label' => 'Project', 'enabled' => 1, 'visible' => 1, 'position' => 20, 'notnull' => 1),
+				'dateo' => array('type' => 'date', 'label' => 'DateStart', 'enabled' => 1, 'visible' => 1, 'position' => 30),
+				'datee' => array('type' => 'date', 'label' => 'DateEnd', 'enabled' => 1, 'visible' => 1, 'position' => 31),
+				'planned_workload' => array('type' => 'double', 'label' => 'PlannedWorkload', 'enabled' => 1, 'visible' => 1, 'position' => 40),
+				'progress' => array('type' => 'integer', 'label' => 'Progress', 'enabled' => 1, 'visible' => 1, 'position' => 50),
+				'description' => array('type' => 'html', 'label' => 'Description', 'enabled' => 1, 'visible' => 1, 'position' => 60),
+				'entity' => array('type' => 'integer', 'label' => 'Entity', 'enabled' => 1, 'visible' => -2, 'position' => 900, 'notnull' => 1, 'default' => 1),
+				'datec' => array('type' => 'datetime', 'label' => 'DateCreation', 'enabled' => 1, 'visible' => -1, 'position' => 901),
+				'tms' => array('type' => 'timestamp', 'label' => 'DateModification', 'enabled' => 1, 'visible' => -1, 'position' => 902),
+			);
+			foreach ($inject as $key => $def) {
+				if (!isset($fields[$key])) {
+					$fields[$key] = $def;
+				}
+			}
+		}
+		if ($element === 'shipping') {
+			$inject = array(
+				'ref' => array('type' => 'varchar(30)', 'label' => 'Ref', 'enabled' => 1, 'visible' => 1, 'position' => 1),
+				'fk_soc' => array('type' => 'integer:Societe:societe/class/societe.class.php', 'label' => 'ThirdParty', 'enabled' => 1, 'visible' => 1, 'position' => 10, 'notnull' => 1),
+				'date_expedition' => array('type' => 'date', 'label' => 'DateDelivery', 'enabled' => 1, 'visible' => 1, 'position' => 20),
+				'fk_statut' => array('type' => 'integer', 'label' => 'Status', 'enabled' => 1, 'visible' => 1, 'position' => 1000),
+				'note_public' => array('type' => 'html', 'label' => 'NotePublic', 'enabled' => 1, 'visible' => 1, 'position' => 50),
+				'note_private' => array('type' => 'html', 'label' => 'NotePrivate', 'enabled' => 1, 'visible' => 1, 'position' => 51),
+				'tms' => array('type' => 'timestamp', 'label' => 'DateModification', 'enabled' => 1, 'visible' => -1, 'position' => 900),
+			);
+			foreach ($inject as $key => $def) {
+				if (!isset($fields[$key])) {
+					$fields[$key] = $def;
+				}
+			}
+		}
+		if ($element === 'holiday') {
+			$inject = array(
+				'ref' => array('type' => 'varchar(30)', 'label' => 'Ref', 'enabled' => 1, 'visible' => 1, 'position' => 1),
+				'fk_user' => array('type' => 'integer:User:user/class/user.class.php', 'label' => 'Employee', 'enabled' => 1, 'visible' => 1, 'position' => 10, 'notnull' => 1),
+				'date_debut' => array('type' => 'date', 'label' => 'DateStart', 'enabled' => 1, 'visible' => 1, 'position' => 20, 'notnull' => 1),
+				'date_fin' => array('type' => 'date', 'label' => 'DateEnd', 'enabled' => 1, 'visible' => 1, 'position' => 21, 'notnull' => 1),
+				'fk_type' => array('type' => 'integer', 'label' => 'Type', 'enabled' => 1, 'visible' => 1, 'position' => 30, 'notnull' => 1),
+				'statut' => array('type' => 'integer', 'label' => 'Status', 'enabled' => 1, 'visible' => 1, 'position' => 1000),
+				'description' => array('type' => 'text', 'label' => 'Description', 'enabled' => 1, 'visible' => 1, 'position' => 40),
+				'tms' => array('type' => 'timestamp', 'label' => 'DateModification', 'enabled' => 1, 'visible' => -1, 'position' => 900),
+			);
+			foreach ($inject as $key => $def) {
+				if (!isset($fields[$key])) {
+					$fields[$key] = $def;
+				}
+			}
+		}
 		return $fields;
 	}
 

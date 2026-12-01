@@ -33,6 +33,8 @@ class DoliNovaDashboardService
 		'contacts_orphan' => array('label' => 'DoliNovaDashKpiContactsOrphan', 'icon' => 'person_off', 'route' => '/contact'),
 		'invoices_unpaid' => array('label' => 'DoliNovaDashKpiInvoicesUnpaid', 'icon' => 'receipt_long', 'route' => '/facture'),
 		'turnover_month' => array('label' => 'DoliNovaDashKpiTurnoverMonth', 'icon' => 'payments', 'route' => '/facture'),
+		'tickets_open' => array('label' => 'DoliNovaDashKpiTicketsOpen', 'icon' => 'confirmation_number', 'route' => '/ticket'),
+		'projects_open' => array('label' => 'DoliNovaDashKpiProjectsOpen', 'icon' => 'account_tree', 'route' => '/project'),
 	);
 
 	/** @var array<string,array{label:string,type:string}> */
@@ -186,6 +188,10 @@ class DoliNovaDashboardService
 				return $this->countUnpaidInvoices($svc);
 			case 'turnover_month':
 				return $this->sumTurnoverMonth($svc);
+			case 'tickets_open':
+				return $this->countOpenTickets($svc);
+			case 'projects_open':
+				return $this->countOpenProjects($svc);
 			default:
 				return 0;
 		}
@@ -225,6 +231,46 @@ class DoliNovaDashboardService
 		$table = $svc->tableOf($descriptor);
 		$sql = "SELECT COUNT(*) as nb FROM ".$this->db->prefix().$table." as s WHERE 1=1".$svc->visibilityWhere($descriptor, 's');
 		$sql .= " AND s.fk_statut = 1 AND s.paye = 0";
+		$res = $this->db->query($sql);
+		if ($res && ($obj = $this->db->fetch_object($res))) {
+			return (int) $obj->nb;
+		}
+		return 0;
+	}
+
+	/**
+	 * @param DoliNovaObjectService $svc Service
+	 * @return int
+	 */
+	protected function countOpenTickets($svc)
+	{
+		$descriptor = $svc->descriptors->load('ticket');
+		if ($descriptor === null || !$svc->descriptors->isExposed($descriptor)) {
+			return 0;
+		}
+		$table = $svc->tableOf($descriptor);
+		$sql = "SELECT COUNT(*) as nb FROM ".$this->db->prefix().$table." as s WHERE 1=1".$svc->visibilityWhere($descriptor, 's');
+		$sql .= " AND s.fk_statut NOT IN (8,9)"; // not closed / deleted
+		$res = $this->db->query($sql);
+		if ($res && ($obj = $this->db->fetch_object($res))) {
+			return (int) $obj->nb;
+		}
+		return 0;
+	}
+
+	/**
+	 * @param DoliNovaObjectService $svc Service
+	 * @return int
+	 */
+	protected function countOpenProjects($svc)
+	{
+		$descriptor = $svc->descriptors->load('project');
+		if ($descriptor === null || !$svc->descriptors->isExposed($descriptor)) {
+			return 0;
+		}
+		$table = $svc->tableOf($descriptor);
+		$sql = "SELECT COUNT(*) as nb FROM ".$this->db->prefix().$table." as s WHERE 1=1".$svc->visibilityWhere($descriptor, 's');
+		$sql .= " AND s.fk_statut = 1";
 		$res = $this->db->query($sql);
 		if ($res && ($obj = $this->db->fetch_object($res))) {
 			return (int) $obj->nb;

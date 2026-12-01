@@ -124,6 +124,7 @@ DoliNovaContactThirdPartyHelp=Leave empty for a contact not linked to a third pa
 DoliNovaErrForbidden=Action not allowed
 DoliNovaErrEntityUseMultiCompany=The MultiCompany module is enabled: create and manage entities from MultiCompany.
 DoliNovaErrEntityMainActive=The main entity (1) cannot be deactivated.
+DoliNovaErrEntityMismatch=The request company does not match the active session. Reload the application.
 
 # Dashboard
 DoliNovaDashKpiTiersTotal=Third parties
@@ -155,6 +156,7 @@ DoliNovaMenuBilling=Billing
 DoliNovaMenuLogistics=Logistics
 DoliNovaMenuPurchasing=Purchasing
 DoliNovaMenuProjects=Projects
+DoliNovaMenuSupport=Support
 DoliNovaMenuHr=HR
 DoliNovaMenuAdmin=Administration
 DoliNovaMenuOther=Other
@@ -163,3 +165,5 @@ DoliNovaErrModuleMissingDepends=Missing dependencies: %s
 DoliNovaErrModuleConflict=Conflicts with module %s
 DoliNovaErrModuleRequiredBy=Required by: %s
 DoliNovaErrNoGeneratedConfig=No generated configuration for this module
+DoliNovaDashKpiTicketsOpen=Open tickets
+DoliNovaDashKpiProjectsOpen=Open projects

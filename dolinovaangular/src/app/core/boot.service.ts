@@ -4,6 +4,7 @@ import { CryptoVaultService } from './crypto-vault.service';
 import { DeviceService } from './device.service';
 import { FileCacheService } from './file-cache.service';
 import { GatewayService } from './gateway.service';
+import { ExtensionSdkService } from './extension-sdk.service';
 import { MetaService } from './meta.service';
 import { OutboxService } from './outbox.service';
 import { PwaService } from './pwa.service';
@@ -19,6 +20,7 @@ export class BootService {
   private readonly device = inject(DeviceService);
   private readonly gateway = inject(GatewayService);
   private readonly meta = inject(MetaService);
+  private readonly extensions = inject(ExtensionSdkService);
   private readonly outbox = inject(OutboxService);
   private readonly sync = inject(SyncService);
   private readonly connectivity = inject(ConnectivityService);
@@ -69,7 +71,8 @@ export class BootService {
           }
         });
       }
-      await this.meta.loadCatalog();
+      const catalog = await this.meta.loadCatalog();
+      this.extensions.installFromCatalog(catalog);
       await this.outbox.flush();
       await this.refresh();
     } catch (e) {

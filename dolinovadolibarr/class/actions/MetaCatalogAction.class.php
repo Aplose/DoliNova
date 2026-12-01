@@ -23,6 +23,7 @@
 
 dol_include_once('/dolinova/class/doliNovaActionInterface.class.php');
 dol_include_once('/dolinova/class/descriptormanager.class.php');
+dol_include_once('/dolinova/class/manifestservice.class.php');
 dol_include_once('/dolinova/lib/dolinova_menu.lib.php');
 
 /**
@@ -60,6 +61,7 @@ class DoliNovaMetaCatalogAction implements DoliNovaActionInterface
 	public function execute(DoliDB $db, User $user, Translate $langs, array $req)
 	{
 		$dm = new DoliNovaDescriptorManager($db, $user, $langs);
+		$manifests = new DoliNovaManifestService($db, $user, $langs);
 
 		$objects = array();
 		$menus = array();
@@ -75,7 +77,7 @@ class DoliNovaMetaCatalogAction implements DoliNovaActionInterface
 				}
 				continue;
 			}
-			$objects[] = array(
+			$row = array(
 				'element' => $d['element'],
 				'module' => isset($d['module']) ? $d['module'] : $d['element'],
 				'label' => $dm->tr($d['labelPlural']),
@@ -90,18 +92,23 @@ class DoliNovaMetaCatalogAction implements DoliNovaActionInterface
 				),
 				'offline' => !empty($d['offline']['allowed']),
 			);
+			$objects[] = $manifests->enrichObject($row, $d['element']);
 			if (!empty($d['menu'])) {
 				$menus[] = $this->menuRow($d, $dm);
 			}
 		}
 
 		$built = dolinova_menu_build_groups($langs, $menus);
+		$extensions = $manifests->listExtensions();
+		$webComponents = $manifests->listWebComponents();
 
 		return array(
-			'hash' => sha1(json_encode(array($objects, $built['menuGroups']))),
+			'hash' => sha1(json_encode(array($objects, $built['menuGroups'], $extensions, $webComponents))),
 			'objects' => $objects,
 			'menus' => $built['menus'],
 			'menuGroups' => $built['menuGroups'],
+			'extensions' => $extensions,
+			'webComponents' => $webComponents,
 		);
 	}
 

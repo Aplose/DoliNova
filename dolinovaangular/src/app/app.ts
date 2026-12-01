@@ -138,6 +138,22 @@ export class App {
           group: 'settings',
         },
         {
+          id: 'param-users',
+          label: this.i18n.t('users.title'),
+          route: '/users',
+          icon: 'people',
+          position: 24,
+          group: 'settings',
+        },
+        {
+          id: 'param-groups',
+          label: this.i18n.t('groups.title'),
+          route: '/groups',
+          icon: 'groups',
+          position: 26,
+          group: 'settings',
+        },
+        {
           id: 'param-dashboard',
           label: this.i18n.t('param.dashboard'),
           route: '/parametrage/dashboard',
@@ -379,6 +395,10 @@ export class App {
     if (!this.canSwitchEntity() || id === this.who()?.entity?.id) {
       return;
     }
+    if (this.outbox.hasBlockingOps()) {
+      this.snack.open(this.i18n.t('entity.switchBlockedOutbox'), undefined, { duration: 5500 });
+      return;
+    }
     const env = await this.gateway.call<{ entity: { id: number; label: string } }>({
       action: 'entity.switch',
       params: { id },
@@ -387,14 +407,9 @@ export class App {
       this.snack.open(env.errors?.[0]?.message || this.i18n.t('common.error'), undefined, { duration: 4500 });
       return;
     }
-    this.meta.invalidateSchemas();
-    await this.boot.start();
-    this.snack.open(
-      this.i18n.t('entity.switched', { label: env.data?.entity?.label || String(id) }),
-      undefined,
-      { duration: 2500 },
-    );
-    await this.router.navigateByUrl('/home');
+    // Full reload so angularloader recomputes Dexie scope dolinova-u<id>e<entity> (review #1).
+    window.location.hash = '#/home';
+    window.location.reload();
   }
 
   dismissSessionBanner(): void {

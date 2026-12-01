@@ -30,7 +30,15 @@ export class OutboxService {
     initialValue: [] as OutboxOp[],
   });
   readonly pendingCount = computed(() => this.ops().length);
+  /** Ops that must be synced or discarded before switching entity (review #1). */
+  readonly blockingCount = computed(
+    () => this.ops().filter((o) => o.status === 'pending' || o.status === 'sending' || o.status === 'error').length,
+  );
   readonly flushing = signal(false);
+
+  hasBlockingOps(): boolean {
+    return this.blockingCount() > 0;
+  }
 
   private running = false;
   private rerun = false;

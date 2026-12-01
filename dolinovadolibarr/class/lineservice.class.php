@@ -172,6 +172,7 @@ class DoliNovaLineService
 		$label = isset($params['label']) ? (string) $params['label'] : '';
 
 		if ($fkProduct > 0) {
+			$this->svc->assertLinkVisible('product', $fkProduct, 'fk_product');
 			require_once DOL_DOCUMENT_ROOT.'/product/class/product.class.php';
 			$prod = new Product($this->db);
 			if ($prod->fetch($fkProduct) <= 0) {

@@ -67,6 +67,9 @@ const WRITE_ACTIONS = new Set([
   'extrafield.update',
   'extrafield.delete',
   'sync.profileSet',
+  'file.upload',
+  'file.delete',
+  'timespent.add',
   'device.adminCreateInvite',
   'device.adminRevokeDevice',
   'device.adminWipeDevice',
@@ -172,6 +175,11 @@ export class GatewayService {
     if (opts.params) {
       body['params'] = opts.params;
     }
+    // Entity the client prepared the request for (defense vs multi-tab / stale Dexie scope).
+    const entityId = this.whoamiData()?.entity?.id;
+    if (entityId && entityId > 0) {
+      body['entity'] = entityId;
+    }
     if (isWrite) {
       body['opId'] = opts.opId ?? uuidv7();
     } else if (opts.opId) {
@@ -260,6 +268,11 @@ export class GatewayService {
       return;
     }
     const codes = new Set(env.errors.map((e) => e.code));
+    if (codes.has('ENTITY_MISMATCH')) {
+      // Session entity changed in another tab — reload so Dexie scope matches.
+      window.location.reload();
+      return;
+    }
     if (codes.has('SESSION_EXPIRED')) {
       this.sessionExpired.set(true);
     }

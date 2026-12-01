@@ -40,6 +40,19 @@ abstract class DoliNovaObjectHandler
 		'commande' => array('class' => 'DoliNovaCommandeHandler', 'file' => '/dolinova/class/handlers/commercialdochandler.class.php'),
 		'facture' => array('class' => 'DoliNovaFactureHandler', 'file' => '/dolinova/class/handlers/commercialdochandler.class.php'),
 		'action' => array('class' => 'DoliNovaActionHandler', 'file' => '/dolinova/class/handlers/actionhandler.class.php'),
+		// Lot 4 — opérations (generic handler)
+		'project' => array('class' => 'DoliNovaGenericObjectHandler', 'file' => '/dolinova/class/handlers/genericobjecthandler.class.php'),
+		'project_task' => array('class' => 'DoliNovaGenericObjectHandler', 'file' => '/dolinova/class/handlers/genericobjecthandler.class.php'),
+		'ticket' => array('class' => 'DoliNovaGenericObjectHandler', 'file' => '/dolinova/class/handlers/genericobjecthandler.class.php'),
+		'fichinter' => array('class' => 'DoliNovaGenericObjectHandler', 'file' => '/dolinova/class/handlers/genericobjecthandler.class.php'),
+		'stock' => array('class' => 'DoliNovaGenericObjectHandler', 'file' => '/dolinova/class/handlers/genericobjecthandler.class.php'),
+		'shipping' => array('class' => 'DoliNovaGenericObjectHandler', 'file' => '/dolinova/class/handlers/genericobjecthandler.class.php'),
+		'order_supplier' => array('class' => 'DoliNovaGenericObjectHandler', 'file' => '/dolinova/class/handlers/genericobjecthandler.class.php'),
+		'invoice_supplier' => array('class' => 'DoliNovaGenericObjectHandler', 'file' => '/dolinova/class/handlers/genericobjecthandler.class.php'),
+		'expensereport' => array('class' => 'DoliNovaGenericObjectHandler', 'file' => '/dolinova/class/handlers/genericobjecthandler.class.php'),
+		'holiday' => array('class' => 'DoliNovaGenericObjectHandler', 'file' => '/dolinova/class/handlers/genericobjecthandler.class.php'),
+		'contrat' => array('class' => 'DoliNovaGenericObjectHandler', 'file' => '/dolinova/class/handlers/genericobjecthandler.class.php'),
+		'member' => array('class' => 'DoliNovaGenericObjectHandler', 'file' => '/dolinova/class/handlers/genericobjecthandler.class.php'),
 	);
 
 	/** @var DoliNovaObjectService */

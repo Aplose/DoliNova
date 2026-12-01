@@ -10,6 +10,7 @@ import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { BootService } from '../../core/boot.service';
 import { GatewayService } from '../../core/gateway.service';
 import { MetaService } from '../../core/meta.service';
+import { OutboxService } from '../../core/outbox.service';
 import { EntityInfo } from '../../core/models';
 import { I18nService, TranslatePipe } from '../../i18n/i18n.service';
 import { Router } from '@angular/router';
@@ -208,6 +209,7 @@ export class ParamEntitiesComponent {
   private readonly gateway = inject(GatewayService);
   private readonly boot = inject(BootService);
   private readonly meta = inject(MetaService);
+  private readonly outbox = inject(OutboxService);
   private readonly router = inject(Router);
   private readonly snack = inject(MatSnackBar);
   private readonly i18n = inject(I18nService);
@@ -304,6 +306,10 @@ export class ParamEntitiesComponent {
     if (e.isCurrent || e.active === false) {
       return;
     }
+    if (this.outbox.hasBlockingOps()) {
+      this.snack.open(this.i18n.t('entity.switchBlockedOutbox'), undefined, { duration: 5500 });
+      return;
+    }
     this.busy.set(true);
     try {
       const env = await this.gateway.call<{ entity: { id: number; label: string } }>({
@@ -314,15 +320,8 @@ export class ParamEntitiesComponent {
         this.snack.open(env.errors?.[0]?.message || this.i18n.t('common.error'), undefined, { duration: 4500 });
         return;
       }
-      this.meta.invalidateSchemas();
-      await this.boot.start();
-      this.snack.open(
-        this.i18n.t('entity.switched', { label: env.data?.entity?.label || e.label }),
-        undefined,
-        { duration: 2500 },
-      );
-      await this.reload();
-      await this.router.navigateByUrl('/home');
+      window.location.hash = '#/home';
+      window.location.reload();
     } finally {
       this.busy.set(false);
     }

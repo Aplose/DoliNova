@@ -155,6 +155,11 @@ if ($action === 'login') {
 	}
 
 	if ($entity > 0) {
+		// Bound users may only open their own entity; entity=0 (super) may open any.
+		$userEntity = (int) $user->entity;
+		if ($userEntity > 0 && $userEntity !== $entity) {
+			dolinova_auth_exit(array('success' => false, 'error' => 'BAD_ENTITY'), 403);
+		}
 		$conf->entity = $entity;
 	}
 	$user->loadRights();

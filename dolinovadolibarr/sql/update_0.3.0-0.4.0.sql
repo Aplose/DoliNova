@@ -10,3 +10,5 @@ CREATE TABLE IF NOT EXISTS llx_entity (
   active              tinyint DEFAULT 1 NOT NULL,
   options             text
 ) ENGINE=innodb;
+
+-- NOTE (1.4.0): llx_entity was renamed to llx_dolinova_entity; do not recreate llx_entity on new installs.

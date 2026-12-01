@@ -35,6 +35,7 @@ Côté PHP, `ajax/gateway.php` définit `NOTOKENRENEWAL`, `NOREQUIREMENU`, `NORE
 | `action` | chaîne | oui | `famille.verbe` en minuscules, déclarée dans le registre d'actions. |
 | `element` | chaîne | selon action | `element` Dolibarr de l'objet (`societe`, `contact`, `facture`…). |
 | `params` | objet | non | Paramètres propres à l'action (voir §4). |
+| `entity` | entier | **obligatoire pour les écritures** (recommandé en lecture) | Société pour laquelle la requête a été préparée (`session.whoami` → `entity.id`). Absent ou différent de `$conf->entity` → `ENTITY_MISMATCH` (sauf `entity.switch` et `device.pair`). |
 | `opId` | UUID v7 | pour toute écriture | Clé d'idempotence (table `dolinova_oplog`). Une même `opId` rejouée renvoie le résultat enregistré sans ré-exécuter. |
 | `token` | chaîne | mode session, écritures | Jeton CSRF Dolibarr. |
 
@@ -84,6 +85,7 @@ Erreur :
 | `UNKNOWN_ACTION` | Action absente du registre | Bug : journaliser |
 | `BAD_REQUEST` | JSON invalide, paramètre manquant ou mal typé | Bug : journaliser |
 | `SESSION_EXPIRED` | Mode session sans session valide | Garder l'outbox, rediriger vers la connexion Dolibarr |
+| `ENTITY_MISMATCH` | Champ `entity` ≠ société active de la session/appareil | Suspendre l'outbox, recharger l'app (base Dexie `dolinova-u…e…`) |
 | `CSRF_INVALID` | Jeton CSRF absent ou invalide | Rappeler `session.whoami`, rejouer une fois |
 | `DEVICE_UNKNOWN` | Jeton d'appareil inconnu | Retour à l'écran d'appairage |
 | `DEVICE_REVOKED` | Appareil révoqué | Proposer l'export des opérations en attente puis effacer les données locales |

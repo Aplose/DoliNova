@@ -1,0 +1,38 @@
+<?php
+return array(
+	'element' => 'fichinter',
+	'class' => 'Fichinter',
+	'classfile' => 'fichinter/class/fichinter.class.php',
+	'module' => 'ficheinter',
+	'label' => 'Intervention',
+	'labelPlural' => 'Interventions',
+	'icon' => 'engineering',
+	'refField' => 'ref',
+	'titleFields' => array('ref'),
+	'searchFields' => array('ref', 'ref_client', 'description'),
+	'langs' => array('interventions'),
+	'rights' => array(
+		'read' => array('ficheinter', 'lire'),
+		'create' => array('ficheinter', 'creer'),
+		'update' => array('ficheinter', 'creer'),
+		'delete' => array('ficheinter', 'supprimer'),
+	),
+	'triggers' => array('create' => 'FICHINTER_CREATE', 'update' => 'FICHINTER_MODIFY', 'delete' => 'FICHINTER_DELETE'),
+	'hookContexts' => array('interventioncard', 'globalcard'),
+	'menu' => array('id' => 'interventions', 'route' => '/fichinter', 'position' => 20, 'group' => 'support'),
+	'sections' => array(
+		array('key' => 'main', 'label' => 'General', 'position' => 10),
+		array('key' => 'notes', 'label' => 'Notes', 'position' => 20),
+	),
+	'fields' => array(
+		'ref' => array('visible' => 1, 'section' => 'main', 'readonly' => 1, 'contexts' => 'list,card'),
+		'fk_soc' => array('required' => 1, 'visible' => 1, 'section' => 'main', 'type' => 'integer:Societe:societe/class/societe.class.php', 'linkElement' => 'societe', 'widget' => 'autocomplete', 'property' => 'socid', 'label' => 'ThirdParty', 'contexts' => 'list,card,create,edit'),
+		'dateo' => array('visible' => 1, 'section' => 'main', 'widget' => 'date', 'label' => 'DateStart', 'default' => '@today', 'contexts' => 'list,card,create,edit'),
+		'description' => array('visible' => 1, 'section' => 'main', 'widget' => 'html', 'contexts' => 'card,create,edit'),
+		'fk_statut' => array('visible' => 1, 'section' => 'main', 'widget' => 'status', 'readonly' => 1, 'label' => 'Status', 'contexts' => 'list,card'),
+		'note_public' => array('visible' => 1, 'section' => 'notes', 'widget' => 'html', 'contexts' => 'card,create,edit'),
+		'note_private' => array('visible' => 1, 'section' => 'notes', 'widget' => 'html', 'contexts' => 'card,create,edit'),
+	),
+	'listDefaults' => array('columns' => array('ref', 'fk_soc', 'dateo', 'fk_statut'), 'sort' => array('datec', 'desc')),
+	'offline' => array('allowed' => true, 'defaultScope' => 'recent', 'dateField' => 'datec'),
+);

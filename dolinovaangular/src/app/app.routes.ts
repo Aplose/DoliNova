@@ -14,9 +14,10 @@ import { PairComponent } from './pages/pair.component';
 import { SyncCenterComponent } from './pages/sync-center.component';
 import { UserDetailComponent } from './pages/users/user-detail.component';
 import { UserListComponent } from './pages/users/user-list.component';
+import { WhatsNewComponent } from './pages/whats-new.component';
 import { PARAMETRAGE_ROUTES } from './pages/parametrage/param.routes';
 
-const DOCUMENT_ELEMENTS = ['propal', 'commande', 'facture'] as const;
+const DOCUMENT_ELEMENTS = ['propal', 'commande', 'facture', 'order_supplier', 'invoice_supplier', 'shipping'] as const;
 
 function documentRoutes(): Routes {
   const out: Routes = [];
@@ -58,6 +59,7 @@ export const routes: Routes = [
   { path: 'groups/new', component: GroupDetailComponent, data: { mode: 'new' }, canActivate: [pairedGuard] },
   { path: 'groups/:id', component: GroupDetailComponent, data: { mode: 'view' }, canActivate: [pairedGuard] },
   { path: 'sync', component: SyncCenterComponent, canActivate: [pairedGuard] },
+  { path: 'whats-new', component: WhatsNewComponent, canActivate: [pairedGuard] },
   { path: 'pair', component: PairComponent },
   {
     path: 'parametrage',

@@ -1,0 +1,16 @@
+{
+  "$schema": "https://raw.githubusercontent.com/Aplose/DoliNova/main/schemas/manifest-v1.json",
+  "module": "doliphotos",
+  "minDoliNova": "1.0",
+  "icon": "photo_camera",
+  "objects": {
+    "doliphotos_photo": {
+      "icon": "photo_camera",
+      "views": ["grid", "list"],
+      "offline": { "allowed": true, "defaultProfile": "my-recent", "files": true },
+      "help": { "fr": "https://www.aplose.fr/doc/doliphotos", "en": "https://www.aplose.fr/doc/doliphotos" }
+    }
+  },
+  "attachTo": ["societe", "project", "projet", "fichinter", "ticket", "commande", "facture"],
+  "help": { "fr": "https://www.aplose.fr/doc/doliphotos", "en": "https://www.aplose.fr/doc/doliphotos" }
+}

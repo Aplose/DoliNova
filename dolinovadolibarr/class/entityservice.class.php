@@ -3,7 +3,7 @@
  *
  * This program is free software; you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation; either version 3 of the License, or
+ * the Free Software Foundation, either version 3 of the License, or
  * (at your option) any later version.
  *
  * This program is distributed in the hope that it will be useful,
@@ -18,11 +18,11 @@
 /**
  * \file       class/entityservice.class.php
  * \ingroup    dolinova
- * \brief      Multi-entity (holding / subsidiaries) registry on llx_entity.
+ * \brief      Multi-entity registry on llx_dolinova_entity (never llx_entity / MultiCompany).
  *
- * Isolation is the native Dolibarr entity column + getEntity(). This is not a full
- * replacement of the commercial MultiCompany module (sharing rules, templates…).
- * When MultiCompany is enabled, list/switch prefer its `$mc` API.
+ * Isolation uses Dolibarr's entity column with **strict** `$conf->entity` filtering in the
+ * gateway (no MultiCompany sharing expansion). When MultiCompany is enabled, list/switch
+ * prefer its `$mc` API and this table is never read or written.
  */
 
 require_once DOL_DOCUMENT_ROOT.'/core/lib/admin.lib.php';
@@ -34,6 +34,47 @@ dol_include_once('/dolinova/class/doliNovaException.class.php');
  */
 class DoliNovaEntityService
 {
+	/** Table name without prefix (DoliNova-owned). */
+	const TABLE = 'dolinova_entity';
+
+	/** Const set once after first access seed for an entity. */
+	const INIT_CONST = 'DOLINOVA_ENTITY_INITIALIZED';
+
+	/**
+	 * Setup constants copied after module activation (whitelist).
+	 * @var string[]
+	 */
+	protected static $setupConstWhitelist = array(
+		'MAIN_INFO_SOCIETE_NOM',
+		'MAIN_INFO_SOCIETE_ADDRESS',
+		'MAIN_INFO_SOCIETE_TOWN',
+		'MAIN_INFO_SOCIETE_ZIP',
+		'MAIN_INFO_SOCIETE_COUNTRY',
+		'MAIN_INFO_SOCIETE_STATE',
+		'MAIN_INFO_SOCIETE_TEL',
+		'MAIN_INFO_SOCIETE_FAX',
+		'MAIN_INFO_SOCIETE_MAIL',
+		'MAIN_INFO_SOCIETE_WEB',
+		'MAIN_INFO_SOCIETE_OBJECT',
+		'MAIN_INFO_CAPITAL',
+		'MAIN_INFO_SOCIETE_FORME_JURIDIQUE',
+		'MAIN_MONNAIE',
+		'MAIN_LANG_DEFAULT',
+		'SOCIETE_CODECLIENT_ADDON',
+		'SOCIETE_CODECOMPTE_ADDON',
+		'PROPALE_ADDON',
+		'PROPALE_ADDON_PDF',
+		'COMMANDE_ADDON',
+		'COMMANDE_ADDON_PDF',
+		'FACTURE_ADDON',
+		'FACTURE_ADDON_PDF',
+		'FICHINTER_ADDON',
+		'PROJECT_ADDON',
+		'TICKET_ADDON',
+		'EXPENSEREPORT_ADDON',
+		'CONTRACT_ADDON',
+	);
+
 	/** @var DoliDB */
 	public $db;
 
@@ -57,8 +98,6 @@ class DoliNovaEntityService
 	}
 
 	/**
-	 * Super admin: Dolibarr admin with entity = 0 (access to all entities).
-	 *
 	 * @return bool
 	 */
 	public function isSuperAdmin()
@@ -67,8 +106,6 @@ class DoliNovaEntityService
 	}
 
 	/**
-	 * Entity-scoped admin (admin flag but user.entity > 0).
-	 *
 	 * @return bool
 	 */
 	public function isEntityAdmin()
@@ -77,54 +114,80 @@ class DoliNovaEntityService
 	}
 
 	/**
-	 * Ensure llx_entity exists and contains the main entity (id 1).
+	 * MultiCompany owns entity switching — never touch our registry then.
+	 *
+	 * @return bool
+	 */
+	public function usesMultiCompany()
+	{
+		global $mc;
+		return isModEnabled('multicompany') && isset($mc) && is_object($mc);
+	}
+
+	/**
+	 * Ensure entity 1 exists in llx_dolinova_entity (no DDL, no label rewrite on read path).
+	 * Safe to call from whoami.
 	 *
 	 * @return void
 	 */
-	public function ensureRegistry()
+	public function ensureMainEntityRow()
 	{
-		global $conf;
-
-		if (!$this->tableExists()) {
-			$sql = "CREATE TABLE ".$this->db->prefix()."entity (";
-			$sql .= "rowid integer AUTO_INCREMENT PRIMARY KEY NOT NULL,";
-			$sql .= "label varchar(255) NOT NULL,";
-			$sql .= "description text,";
-			$sql .= "datec datetime,";
-			$sql .= "tms timestamp DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,";
-			$sql .= "active tinyint DEFAULT 1 NOT NULL,";
-			$sql .= "options text";
-			$sql .= ") ENGINE=innodb";
-			$this->db->query($sql);
+		if ($this->usesMultiCompany()) {
+			return;
 		}
-
-		$res = $this->db->query("SELECT rowid FROM ".$this->db->prefix()."entity WHERE rowid = 1");
+		$this->migrateLegacyEntityTable();
+		if (!$this->tableExists(self::TABLE)) {
+			return; // SQL install / update not applied yet
+		}
+		$res = $this->db->query("SELECT rowid FROM ".$this->db->prefix().self::TABLE." WHERE rowid = 1");
 		if ($res && $this->db->num_rows($res) === 0) {
 			$label = getDolGlobalString('MAIN_INFO_SOCIETE_NOM');
 			if ($label === '') {
 				$label = 'Entity 1';
 			}
-			$sql = "INSERT INTO ".$this->db->prefix()."entity (rowid, label, description, datec, active)";
+			$sql = "INSERT INTO ".$this->db->prefix().self::TABLE." (rowid, label, description, datec, active)";
 			$sql .= " VALUES (1, '".$this->db->escape($label)."', '', '".$this->db->idate(dol_now())."', 1)";
 			$this->db->query($sql);
-			// Keep auto-increment ahead of 1
-			$this->db->query("ALTER TABLE ".$this->db->prefix()."entity AUTO_INCREMENT = 2");
-		} else {
-			// Keep label of entity 1 in sync with main company name when still on entity 1 consts
-			$label = getDolGlobalString('MAIN_INFO_SOCIETE_NOM');
-			if ($label !== '' && (int) $conf->entity === 1) {
-				$this->db->query("UPDATE ".$this->db->prefix()."entity SET label = '".$this->db->escape($label)."' WHERE rowid = 1");
-			}
 		}
 	}
 
 	/**
-	 * @return bool
+	 * One-shot migration from accidental llx_entity (DoliNova-shaped) → llx_dolinova_entity.
+	 *
+	 * @return void
 	 */
-	public function tableExists()
+	public function migrateLegacyEntityTable()
 	{
-		$res = $this->db->query("SHOW TABLES LIKE '".$this->db->escape($this->db->prefix()."entity")."'");
-		return $res && $this->db->num_rows($res) > 0;
+		if ($this->usesMultiCompany()) {
+			return;
+		}
+		if (!$this->tableExists('entity') || !$this->tableExists(self::TABLE)) {
+			return;
+		}
+		if (!$this->isDoliNovaLegacyEntityTable()) {
+			return;
+		}
+		$sql = "INSERT INTO ".$this->db->prefix().self::TABLE." (rowid, label, description, datec, tms, active, options)";
+		$sql .= " SELECT e.rowid, e.label, e.description, e.datec, e.tms, e.active, e.options";
+		$sql .= " FROM ".$this->db->prefix()."entity as e";
+		$sql .= " WHERE NOT EXISTS (SELECT 1 FROM ".$this->db->prefix().self::TABLE." d WHERE d.rowid = e.rowid)";
+		$this->db->query($sql);
+		$this->db->DDLDropTable($this->db->prefix().'entity');
+	}
+
+	/**
+	 * @return bool True if llx_entity looks like DoliNova's old schema (has active, no MC visible).
+	 */
+	protected function isDoliNovaLegacyEntityTable()
+	{
+		$cols = $this->tableColumns('entity');
+		if (empty($cols)) {
+			return false;
+		}
+		$hasActive = in_array('active', $cols, true);
+		$hasVisible = in_array('visible', $cols, true); // MultiCompany-ish
+		$hasOptions = in_array('options', $cols, true);
+		return $hasActive && $hasOptions && !$hasVisible;
 	}
 
 	/**
@@ -137,17 +200,13 @@ class DoliNovaEntityService
 	{
 		global $conf, $mc;
 
-		$this->ensureRegistry();
-
-		if (isModEnabled('multicompany') && isset($mc) && is_object($mc) && method_exists($mc, 'getEntitiesList')) {
+		if ($this->usesMultiCompany() && method_exists($mc, 'getEntitiesList')) {
 			$raw = $mc->getEntitiesList(true, false, true);
 			$out = array();
 			if (is_array($raw)) {
+				// MultiCompany already filters by user — do not re-filter with user.entity (review #7).
 				foreach ($raw as $id => $label) {
 					$id = (int) $id;
-					if (!$this->userCanAccess($id)) {
-						continue;
-					}
 					$out[] = array(
 						'id' => $id,
 						'label' => (string) $label,
@@ -160,7 +219,18 @@ class DoliNovaEntityService
 			return $out;
 		}
 
-		$sql = "SELECT rowid, label, description, active FROM ".$this->db->prefix()."entity";
+		$this->ensureMainEntityRow();
+		if (!$this->tableExists(self::TABLE)) {
+			return array(array(
+				'id' => (int) $conf->entity,
+				'label' => getDolGlobalString('MAIN_INFO_SOCIETE_NOM') ?: ('Entity '.(int) $conf->entity),
+				'description' => '',
+				'active' => true,
+				'isCurrent' => true,
+			));
+		}
+
+		$sql = "SELECT rowid, label, description, active FROM ".$this->db->prefix().self::TABLE;
 		if ($activeOnly) {
 			$sql .= " WHERE active = 1";
 		}
@@ -200,66 +270,67 @@ class DoliNovaEntityService
 		}
 		$userEntity = (int) $this->user->entity;
 		if ($userEntity === 0) {
-			return true; // all entities
+			return true;
 		}
 		return $userEntity === $entityId;
 	}
 
 	/**
-	 * Create a new entity (subsidiary). Copies essential company constants from the source entity.
+	 * Create a new entity (subsidiary).
 	 *
 	 * @param string $label
 	 * @param string $description
-	 * @param int    $sourceEntity Entity to copy setup from (default 1 = main)
+	 * @param int    $sourceEntity
 	 * @return array{id:int,label:string}
 	 * @throws DoliNovaException
 	 */
 	public function create($label, $description = '', $sourceEntity = 1)
 	{
-		global $conf;
-
 		if (!$this->isSuperAdmin()) {
 			throw new DoliNovaException('FORBIDDEN', $this->langs->transnoentitiesnoconv('DoliNovaErrForbidden'));
 		}
-		if (isModEnabled('multicompany')) {
-			throw new DoliNovaException(
-				'BAD_REQUEST',
-				$this->langs->transnoentitiesnoconv('DoliNovaErrEntityUseMultiCompany')
-			);
+		if ($this->usesMultiCompany()) {
+			throw new DoliNovaException('BAD_REQUEST', $this->langs->transnoentitiesnoconv('DoliNovaErrEntityUseMultiCompany'));
 		}
 
 		$label = trim((string) $label);
 		if ($label === '') {
 			throw new DoliNovaException('VALIDATION_FAILED', $this->langs->transnoentitiesnoconv('ErrorFieldRequired', $this->langs->transnoentitiesnoconv('Label')), 'label');
 		}
+		if (!$this->tableExists(self::TABLE)) {
+			throw new DoliNovaException('INTERNAL_ERROR', $this->langs->transnoentitiesnoconv('DoliNovaErrInternalError'));
+		}
 
-		$this->ensureRegistry();
+		$this->ensureMainEntityRow();
 		$sourceEntity = max(1, (int) $sourceEntity);
 
 		$this->db->begin();
-		$sql = "INSERT INTO ".$this->db->prefix()."entity (label, description, datec, active)";
+		$sql = "INSERT INTO ".$this->db->prefix().self::TABLE." (label, description, datec, active)";
 		$sql .= " VALUES ('".$this->db->escape($label)."', '".$this->db->escape((string) $description)."', '".$this->db->idate(dol_now())."', 1)";
 		$res = $this->db->query($sql);
 		if (!$res) {
 			$this->db->rollback();
 			throw new DoliNovaException('INTERNAL_ERROR', $this->langs->transnoentitiesnoconv('DoliNovaErrInternalError'));
 		}
-		$id = (int) $this->db->last_insert_id($this->db->prefix().'entity');
+		$id = (int) $this->db->last_insert_id($this->db->prefix().self::TABLE);
 		if ($id <= 0) {
 			$this->db->rollback();
 			throw new DoliNovaException('INTERNAL_ERROR', $this->langs->transnoentitiesnoconv('DoliNovaErrInternalError'));
 		}
 
 		try {
-			$this->copyConstants($sourceEntity, $id, $label);
-			$this->copyAccess($sourceEntity, $id);
+			$this->activateModulesLikeSource($sourceEntity, $id);
+			$this->copySetupConstants($sourceEntity, $id, $label);
+			$this->seedAccessOnce($sourceEntity, $id);
 			$this->ensureDirectories($id);
+			dolibarr_set_const($this->db, self::INIT_CONST, '1', 'chaine', 0, 'DoliNova entity seeded', $id);
 			$this->db->commit();
 		} catch (Throwable $e) {
 			$this->db->rollback();
 			if ($e instanceof DoliNovaException) {
 				throw $e;
 			}
+			dol_syslog(__METHOD__.' '.$e->getMessage(), LOG_ERR);
 			throw new DoliNovaException('INTERNAL_ERROR', $this->langs->transnoentitiesnoconv('DoliNovaErrInternalError'));
 		}
 
@@ -267,8 +338,8 @@ class DoliNovaEntityService
 	}
 
 	/**
-	 * @param int         $id
-	 * @param array       $fields label, description, active
+	 * @param int   $id
+	 * @param array $fields
 	 * @return array{id:int,label:string,description:string,active:bool}
 	 * @throws DoliNovaException
 	 */
@@ -277,7 +348,7 @@ class DoliNovaEntityService
 		if (!$this->isSuperAdmin()) {
 			throw new DoliNovaException('FORBIDDEN', $this->langs->transnoentitiesnoconv('DoliNovaErrForbidden'));
 		}
-		if (isModEnabled('multicompany')) {
+		if ($this->usesMultiCompany()) {
 			throw new DoliNovaException('BAD_REQUEST', $this->langs->transnoentitiesnoconv('DoliNovaErrEntityUseMultiCompany'));
 		}
 
@@ -297,7 +368,7 @@ class DoliNovaEntityService
 			throw new DoliNovaException('VALIDATION_FAILED', $this->langs->transnoentitiesnoconv('ErrorFieldRequired', $this->langs->transnoentitiesnoconv('Label')), 'label');
 		}
 
-		$sql = "UPDATE ".$this->db->prefix()."entity SET";
+		$sql = "UPDATE ".$this->db->prefix().self::TABLE." SET";
 		$sql .= " label = '".$this->db->escape($label)."',";
 		$sql .= " description = '".$this->db->escape($description)."',";
 		$sql .= " active = ".((int) $active);
@@ -306,7 +377,6 @@ class DoliNovaEntityService
 			throw new DoliNovaException('INTERNAL_ERROR', $this->langs->transnoentitiesnoconv('DoliNovaErrInternalError'));
 		}
 
-		// Mirror label into company name constant of that entity
 		dolibarr_set_const($this->db, 'MAIN_INFO_SOCIETE_NOM', $label, 'chaine', 0, '', $id);
 
 		return array(
@@ -329,31 +399,32 @@ class DoliNovaEntityService
 		global $conf, $mc, $user;
 
 		$entityId = (int) $entityId;
-		if (!$this->userCanAccess($entityId)) {
-			throw new DoliNovaException('FORBIDDEN', $this->langs->transnoentitiesnoconv('DoliNovaErrForbidden'));
-		}
 
-		$this->ensureRegistry();
-		$row = $this->fetch($entityId);
-		if ($row === null || empty($row['active'])) {
-			throw new DoliNovaException('NOT_FOUND', $this->langs->transnoentitiesnoconv('DoliNovaErrNotFound'));
-		}
-
-		// Native multi-entity: ensure permission defs + admin rights exist on the target
-		// (entities created before 0.5.3, or incomplete Multicomany-less setups).
-		if (!isModEnabled('multicompany')) {
-			$this->ensureAccessForEntity($entityId);
-		}
-
-		if (isModEnabled('multicompany') && isset($mc) && is_object($mc) && method_exists($mc, 'switchEntity')) {
-			$mc->switchEntity($entityId);
+		if ($this->usesMultiCompany()) {
+			if (!is_object($mc) || !method_exists($mc, 'switchEntity')) {
+				throw new DoliNovaException('FORBIDDEN', $this->langs->transnoentitiesnoconv('DoliNovaErrForbidden'));
+			}
+			// Honour MultiCompany access checks (inactive → -1, no right → -2).
+			$ret = $mc->switchEntity($entityId);
+			if ((int) $ret <= 0 || (int) $conf->entity !== $entityId) {
+				$code = ((int) $ret === -1) ? 'NOT_FOUND' : 'FORBIDDEN';
+				throw new DoliNovaException($code, $this->langs->transnoentitiesnoconv($code === 'NOT_FOUND' ? 'DoliNovaErrNotFound' : 'DoliNovaErrForbidden'));
+			}
 		} else {
+			if (!$this->userCanAccess($entityId)) {
+				throw new DoliNovaException('FORBIDDEN', $this->langs->transnoentitiesnoconv('DoliNovaErrForbidden'));
+			}
+			$row = $this->fetch($entityId);
+			if ($row === null || empty($row['active'])) {
+				throw new DoliNovaException('NOT_FOUND', $this->langs->transnoentitiesnoconv('DoliNovaErrNotFound'));
+			}
+			// Seed access only once for pre-1.4 entities — never re-copy rights (review #2).
+			$this->ensureAccessForEntity($entityId);
 			$_SESSION['dol_entity'] = $entityId;
-			$conf->entity = $entityId; // force even if already equal (reload consts)
+			$conf->entity = $entityId;
 			$conf->setValues($this->db);
 		}
 
-		// Force-reload rights cache for the new entity (getrights() alone is a no-op when already loaded).
 		if (is_object($user)) {
 			$user->all_permissions_are_loaded = 0;
 			if (isset($user->_tab_loaded) && is_array($user->_tab_loaded)) {
@@ -368,9 +439,10 @@ class DoliNovaEntityService
 		}
 		$this->user = $user;
 
-		$label = $row['label'];
-		if (getDolGlobalString('MAIN_INFO_SOCIETE_NOM') !== '') {
-			$label = getDolGlobalString('MAIN_INFO_SOCIETE_NOM');
+		$label = getDolGlobalString('MAIN_INFO_SOCIETE_NOM');
+		if ($label === '') {
+			$row = $this->fetch($entityId);
+			$label = $row ? $row['label'] : ('Entity '.$entityId);
 		}
 
 		return array('id' => $entityId, 'label' => $label);
@@ -383,10 +455,10 @@ class DoliNovaEntityService
 	public function fetch($id)
 	{
 		$id = (int) $id;
-		if ($id <= 0 || !$this->tableExists()) {
+		if ($id <= 0 || $this->usesMultiCompany() || !$this->tableExists(self::TABLE)) {
 			return null;
 		}
-		$res = $this->db->query("SELECT rowid, label, description, active FROM ".$this->db->prefix()."entity WHERE rowid = ".$id);
+		$res = $this->db->query("SELECT rowid, label, description, active FROM ".$this->db->prefix().self::TABLE." WHERE rowid = ".$id);
 		if (!$res || !($obj = $this->db->fetch_object($res))) {
 			return null;
 		}
@@ -399,37 +471,119 @@ class DoliNovaEntityService
 	}
 
 	/**
-	 * Copy company / locale constants and enabled modules from one entity to another.
+	 * Seed rights_def + creator/global-user rights once if missing (legacy entities).
+	 *
+	 * @param int $entityId
+	 * @param int $sourceEntity
+	 * @return void
+	 */
+	public function ensureAccessForEntity($entityId, $sourceEntity = 1)
+	{
+		$entityId = (int) $entityId;
+		$sourceEntity = max(1, (int) $sourceEntity);
+		if ($entityId <= 0 || $entityId === $sourceEntity || $this->usesMultiCompany()) {
+			return;
+		}
+		$already = dolibarr_get_const($this->db, self::INIT_CONST, $entityId);
+		if (!empty($already)) {
+			return;
+		}
+		// rights_def empty → first-time seed
+		$res = $this->db->query("SELECT COUNT(*) as c FROM ".$this->db->prefix()."rights_def WHERE entity = ".$entityId);
+		$obj = $res ? $this->db->fetch_object($res) : null;
+		if ($obj && (int) $obj->c > 0) {
+			dolibarr_set_const($this->db, self::INIT_CONST, '1', 'chaine', 0, 'DoliNova entity already had rights', $entityId);
+			return;
+		}
+		$row = $this->fetch($entityId);
+		$label = $row ? $row['label'] : ('Entity '.$entityId);
+		$this->activateModulesLikeSource($sourceEntity, $entityId);
+		$this->copySetupConstants($sourceEntity, $entityId, $label);
+		$this->seedAccessOnce($sourceEntity, $entityId);
+		dolibarr_set_const($this->db, self::INIT_CONST, '1', 'chaine', 0, 'DoliNova entity seeded on switch', $entityId);
+	}
+
+	/**
+	 * Activate the same modules as the source entity into the target (menus, boxes, cron, rights_def).
+	 *
+	 * @param int $from
+	 * @param int $to
+	 * @return void
+	 */
+	protected function activateModulesLikeSource($from, $to)
+	{
+		global $conf;
+
+		$from = (int) $from;
+		$to = (int) $to;
+		$saved = (int) $conf->entity;
+
+		$conf->entity = $from;
+		$conf->setValues($this->db);
+
+		$toActivate = array();
+		foreach (dolGetModulesDirs() as $dir) {
+			$handle = @opendir($dir);
+			if (!$handle) {
+				continue;
+			}
+			while (($file = readdir($handle)) !== false) {
+				if (!preg_match('/^(mod[A-Za-z0-9]+)\.class\.php$/', $file, $reg)) {
+					continue;
+				}
+				$modName = $reg[1];
+				if (stripos($modName, 'multicompany') !== false) {
+					continue;
+				}
+				try {
+					include_once $dir.$file;
+					if (!class_exists($modName)) {
+						continue;
+					}
+					$objMod = new $modName($this->db);
+					$constName = !empty($objMod->const_name) ? $objMod->const_name : '';
+					if ($constName === '' || !getDolGlobalString($constName)) {
+						continue;
+					}
+					$toActivate[] = $modName;
+				} catch (Throwable $e) {
+					dol_syslog(__METHOD__.' skip '.$modName.' '.$e->getMessage(), LOG_WARNING);
+				}
+			}
+			closedir($handle);
+		}
+
+		$conf->entity = $to;
+		$conf->setValues($this->db);
+		foreach ($toActivate as $modName) {
+			try {
+				$ret = activateModule($modName, 0);
+				if (!empty($ret['errors'])) {
+					dol_syslog(__METHOD__.' activateModule '.$modName.' '.implode(',', $ret['errors']), LOG_WARNING);
+				}
+			} catch (Throwable $e) {
+				dol_syslog(__METHOD__.' activateModule '.$modName.' '.$e->getMessage(), LOG_WARNING);
+			}
+		}
+
+		$conf->entity = $saved;
+		$conf->setValues($this->db);
+	}
+
+	/**
+	 * Copy whitelisted setup constants (identity + numbering / PDF models).
 	 *
 	 * @param int    $from
 	 * @param int    $to
 	 * @param string $newLabel
 	 * @return void
 	 */
-	protected function copyConstants($from, $to, $newLabel)
+	protected function copySetupConstants($from, $to, $newLabel)
 	{
 		$from = (int) $from;
 		$to = (int) $to;
-		$keys = array(
-			'MAIN_INFO_SOCIETE_NOM',
-			'MAIN_INFO_SOCIETE_ADDRESS',
-			'MAIN_INFO_SOCIETE_TOWN',
-			'MAIN_INFO_SOCIETE_ZIP',
-			'MAIN_INFO_SOCIETE_COUNTRY',
-			'MAIN_INFO_SOCIETE_STATE',
-			'MAIN_INFO_SOCIETE_TEL',
-			'MAIN_INFO_SOCIETE_FAX',
-			'MAIN_INFO_SOCIETE_MAIL',
-			'MAIN_INFO_SOCIETE_WEB',
-			'MAIN_INFO_SOCIETE_OBJECT',
-			'MAIN_INFO_CAPITAL',
-			'MAIN_INFO_SOCIETE_FORME_JURIDIQUE',
-			'MAIN_MONNAIE',
-			'MAIN_LANG_DEFAULT',
-		);
-
-		foreach ($keys as $name) {
-			$res = $this->db->query("SELECT value, type, note, visible FROM ".$this->db->prefix()."const WHERE name = '".$this->db->escape($name)."' AND entity = ".$from." LIMIT 1");
+		foreach (self::$setupConstWhitelist as $name) {
+			$res = $this->db->query("SELECT value, type, note, visible FROM ".$this->db->prefix()."const WHERE name = '".$this->db->escape($name)."' AND entity = ".$from);
 			if ($res && ($obj = $this->db->fetch_object($res))) {
 				$value = ($name === 'MAIN_INFO_SOCIETE_NOM') ? $newLabel : (string) $obj->value;
 				dolibarr_set_const($this->db, $name, $value, $obj->type ?: 'chaine', (int) $obj->visible, (string) $obj->note, $to);
@@ -437,16 +591,47 @@ class DoliNovaEntityService
 				dolibarr_set_const($this->db, $name, $newLabel, 'chaine', 0, '', $to);
 			}
 		}
+	}
 
-		// Enabled modules of the source entity
-		$res = $this->db->query("SELECT name, value, type, note, visible FROM ".$this->db->prefix()."const WHERE entity = ".$from." AND name LIKE 'MAIN_MODULE_%' AND name NOT LIKE 'MAIN_MODULE_%_TPL'");
-		if ($res) {
-			while ($obj = $this->db->fetch_object($res)) {
-				if ($obj->name === 'MAIN_MODULE_MULTICOMPANY') {
-					continue;
-				}
-				dolibarr_set_const($this->db, $obj->name, $obj->value, $obj->type ?: 'chaine', (int) $obj->visible, (string) $obj->note, $to);
-			}
+	/**
+	 * Initial rights seed: rights_def + global users (entity=0) + current user only.
+	 * Does NOT copy all admins nor all group rights (review #2).
+	 *
+	 * @param int $from
+	 * @param int $to
+	 * @return void
+	 */
+	protected function seedAccessOnce($from, $to)
+	{
+		$from = (int) $from;
+		$to = (int) $to;
+		if ($from <= 0 || $to <= 0 || $from === $to) {
+			return;
+		}
+
+		$sql = "INSERT INTO ".$this->db->prefix()."rights_def";
+		$sql .= " (id, entity, libelle, module, module_origin, module_position, family, family_position, perms, subperms, type, bydefault, enabled)";
+		$sql .= " SELECT s.id, ".$to.", s.libelle, s.module, s.module_origin, s.module_position, s.family, s.family_position, s.perms, s.subperms, s.type, s.bydefault, s.enabled";
+		$sql .= " FROM ".$this->db->prefix()."rights_def as s";
+		$sql .= " WHERE s.entity = ".$from;
+		$sql .= " AND NOT EXISTS (SELECT 1 FROM ".$this->db->prefix()."rights_def t WHERE t.id = s.id AND t.entity = ".$to.")";
+		$this->db->query($sql);
+
+		$sql = "INSERT INTO ".$this->db->prefix()."user_rights (entity, fk_user, fk_id)";
+		$sql .= " SELECT ".$to.", ur.fk_user, ur.fk_id";
+		$sql .= " FROM ".$this->db->prefix()."user_rights as ur";
+		$sql .= " INNER JOIN ".$this->db->prefix()."user as u ON u.rowid = ur.fk_user";
+		$sql .= " WHERE ur.entity = ".$from." AND u.entity = 0";
+		$sql .= " AND NOT EXISTS (SELECT 1 FROM ".$this->db->prefix()."user_rights x WHERE x.entity = ".$to." AND x.fk_user = ur.fk_user AND x.fk_id = ur.fk_id)";
+		$this->db->query($sql);
+
+		if (!empty($this->user->id)) {
+			$sql = "INSERT INTO ".$this->db->prefix()."user_rights (entity, fk_user, fk_id)";
+			$sql .= " SELECT ".$to.", ur.fk_user, ur.fk_id";
+			$sql .= " FROM ".$this->db->prefix()."user_rights as ur";
+			$sql .= " WHERE ur.entity = ".$from." AND ur.fk_user = ".((int) $this->user->id);
+			$sql .= " AND NOT EXISTS (SELECT 1 FROM ".$this->db->prefix()."user_rights x WHERE x.entity = ".$to." AND x.fk_user = ur.fk_user AND x.fk_id = ur.fk_id)";
+			$this->db->query($sql);
 		}
 	}
 
@@ -461,12 +646,7 @@ class DoliNovaEntityService
 		if (empty($root) || !is_dir($root)) {
 			return;
 		}
-		$dirs = array(
-			$root.'/'.$entityId,
-			$root.'/'.$entityId.'/societe',
-			$root.'/'.$entityId.'/ecm',
-		);
-		foreach ($dirs as $dir) {
+		foreach (array($root.'/'.$entityId, $root.'/'.$entityId.'/societe', $root.'/'.$entityId.'/ecm') as $dir) {
 			if (!is_dir($dir)) {
 				dol_mkdir($dir);
 			}
@@ -474,83 +654,48 @@ class DoliNovaEntityService
 	}
 
 	/**
-	 * Make sure an entity can be used in session: rights_def + rights for global/admin users.
-	 * Idempotent — safe to call on every switch.
+	 * Portable table existence check (no SHOW TABLES).
 	 *
-	 * @param int $entityId
-	 * @param int $sourceEntity
-	 * @return void
+	 * @param string $tableWithoutPrefix
+	 * @return bool
 	 */
-	public function ensureAccessForEntity($entityId, $sourceEntity = 1)
+	public function tableExists($tableWithoutPrefix)
 	{
-		$entityId = (int) $entityId;
-		$sourceEntity = max(1, (int) $sourceEntity);
-		if ($entityId <= 0 || $entityId === $sourceEntity) {
-			return;
+		$table = $this->db->prefix().preg_replace('/[^a-z0-9_]/i', '', $tableWithoutPrefix);
+		if ($table === '') {
+			return false;
 		}
-		// Module flags must exist or isModEnabled() fails after switch
-		$res = $this->db->query("SELECT COUNT(*) as c FROM ".$this->db->prefix()."const WHERE entity = ".$entityId." AND name = 'MAIN_MODULE_DOLINOVA'");
-		$obj = $res ? $this->db->fetch_object($res) : null;
-		if (!$obj || (int) $obj->c === 0) {
-			$label = '';
-			$row = $this->fetch($entityId);
-			if ($row !== null) {
-				$label = $row['label'];
-			}
-			$this->copyConstants($sourceEntity, $entityId, $label !== '' ? $label : 'Entity '.$entityId);
+		if (method_exists($this->db, 'DDLDescTable')) {
+			$res = $this->db->DDLDescTable($table);
+			return $res && $this->db->num_rows($res) > 0;
 		}
-		$this->copyAccess($sourceEntity, $entityId);
+		$res = $this->db->query("SELECT 1 FROM ".$table." WHERE 1=0");
+		return (bool) $res;
 	}
 
 	/**
-	 * Duplicate permission definitions and grant them to global users (entity=0) and admins.
-	 * Dolibarr loads rights with `r.entity = conf->entity AND ur.entity = conf->entity`.
-	 *
-	 * @param int $from
-	 * @param int $to
-	 * @return void
+	 * @param string $tableWithoutPrefix
+	 * @return string[]
 	 */
-	protected function copyAccess($from, $to)
+	protected function tableColumns($tableWithoutPrefix)
 	{
-		$from = (int) $from;
-		$to = (int) $to;
-		if ($from <= 0 || $to <= 0 || $from === $to) {
-			return;
+		$table = $this->db->prefix().preg_replace('/[^a-z0-9_]/i', '', $tableWithoutPrefix);
+		$cols = array();
+		if (!method_exists($this->db, 'DDLDescTable')) {
+			return $cols;
 		}
-
-		// rights_def: PK (id, entity) — same permission ids, new entity slice
-		$sql = "INSERT IGNORE INTO ".$this->db->prefix()."rights_def";
-		$sql .= " (id, entity, libelle, module, module_origin, module_position, family, family_position, perms, subperms, type, bydefault, enabled)";
-		$sql .= " SELECT id, ".$to.", libelle, module, module_origin, module_position, family, family_position, perms, subperms, type, bydefault, enabled";
-		$sql .= " FROM ".$this->db->prefix()."rights_def WHERE entity = ".$from;
-		$this->db->query($sql);
-
-		// Direct user rights: global users (entity 0) + admins that already have rights on source
-		$sql = "INSERT IGNORE INTO ".$this->db->prefix()."user_rights (entity, fk_user, fk_id)";
-		$sql .= " SELECT ".$to.", ur.fk_user, ur.fk_id";
-		$sql .= " FROM ".$this->db->prefix()."user_rights as ur";
-		$sql .= " INNER JOIN ".$this->db->prefix()."user as u ON u.rowid = ur.fk_user";
-		$sql .= " WHERE ur.entity = ".$from;
-		$sql .= " AND (u.entity = 0 OR u.admin = 1)";
-		$this->db->query($sql);
-
-		// Always grant current actor their source rights on the new entity (if any)
-		if (!empty($this->user->id)) {
-			$sql = "INSERT IGNORE INTO ".$this->db->prefix()."user_rights (entity, fk_user, fk_id)";
-			$sql .= " SELECT ".$to.", ur.fk_user, ur.fk_id";
-			$sql .= " FROM ".$this->db->prefix()."user_rights as ur";
-			$sql .= " WHERE ur.entity = ".$from." AND ur.fk_user = ".((int) $this->user->id);
-			$this->db->query($sql);
+		$res = $this->db->DDLDescTable($table);
+		if ($res) {
+			while ($obj = $this->db->fetch_object($res)) {
+				// Field name differs by driver: Field / field / column_name
+				foreach (array('Field', 'field', 'column_name', 'COLUMN_NAME') as $k) {
+					if (isset($obj->$k)) {
+						$cols[] = (string) $obj->$k;
+						break;
+					}
+				}
+			}
 		}
-
-		// Group rights (same entity scoping as user_rights)
-		$res = $this->db->query("SHOW TABLES LIKE '".$this->db->escape($this->db->prefix()."usergroup_rights")."'");
-		if ($res && $this->db->num_rows($res) > 0) {
-			$sql = "INSERT IGNORE INTO ".$this->db->prefix()."usergroup_rights (entity, fk_usergroup, fk_id)";
-			$sql .= " SELECT ".$to.", gr.fk_usergroup, gr.fk_id";
-			$sql .= " FROM ".$this->db->prefix()."usergroup_rights as gr";
-			$sql .= " WHERE gr.entity = ".$from;
-			$this->db->query($sql);
-		}
+		return $cols;
 	}
 }

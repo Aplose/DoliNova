@@ -105,6 +105,10 @@ class DoliNovaGateway
 		'sync.push' => 'SyncPushAction',
 		'sync.profileGet' => 'SyncProfileGetAction',
 		'sync.profileSet' => 'SyncProfileSetAction',
+		'file.list' => 'FileListAction',
+		'file.upload' => 'FileUploadAction',
+		'file.delete' => 'FileDeleteAction',
+		'timespent.add' => 'TimespentAddAction',
 		'device.pair' => 'DevicePairAction',
 		'device.ping' => 'DevicePingAction',
 		'device.wipeAck' => 'DeviceWipeAckAction',
@@ -330,6 +334,8 @@ class DoliNovaGateway
 			$req['_seq'] = null;
 		}
 
+		$this->assertEntityMatch($req, $isWrite);
+
 		if ($isWrite) {
 			if (empty($req['opId']) || !dolinova_is_uuid($req['opId'])) {
 				throw new DoliNovaException('BAD_REQUEST', $this->msg('BAD_REQUEST'), 'opId');
@@ -363,6 +369,7 @@ class DoliNovaGateway
 			$op['_mode'] = $this->mode;
 			$op['_device'] = $this->device;
 			$op['_gateway'] = $this;
+			$this->assertEntityMatch($op, true);
 			return $this->executeWrite($op, $action, $class);
 		} catch (DoliNovaException $e) {
 			return $this->errorEnvelope($e);
@@ -420,10 +427,49 @@ class DoliNovaGateway
 			'opId' => isset($req['opId']) ? $req['opId'] : null,
 			'token' => (isset($req['token']) && is_string($req['token'])) ? $req['token'] : '',
 		);
+		if (isset($req['entity']) && $req['entity'] !== null && $req['entity'] !== '') {
+			if (!is_numeric($req['entity']) || (int) $req['entity'] <= 0) {
+				throw new DoliNovaException('BAD_REQUEST', $this->msg('BAD_REQUEST'), 'entity');
+			}
+			$clean['entity'] = (int) $req['entity'];
+		}
 		if (isset($req['_seq'])) {
 			$clean['_seq'] = (int) $req['_seq'];
 		}
 		return $clean;
+	}
+
+	/**
+	 * Refuse actions prepared for another entity than the current session/device entity.
+	 * Writes must carry `entity` (except switch/pair and CLI harnesses) so a stale tab cannot
+	 * silently write into the wrong société.
+	 *
+	 * @param array $req     Clean envelope
+	 * @param bool  $isWrite Whether this is a write action
+	 * @return void
+	 * @throws DoliNovaException
+	 */
+	protected function assertEntityMatch(array $req, $isWrite = false)
+	{
+		global $conf;
+
+		$action = isset($req['action']) ? (string) $req['action'] : '';
+		// entity.switch targets another entity; device.pair sets entity from the invite.
+		if (in_array($action, array('entity.switch', 'device.pair'), true)) {
+			return;
+		}
+
+		$harness = (PHP_SAPI === 'cli' || defined('NOSESSION'));
+		if (!isset($req['entity'])) {
+			if ($isWrite && !$harness) {
+				throw new DoliNovaException('ENTITY_MISMATCH', $this->msg('ENTITY_MISMATCH'), 'entity');
+			}
+			return;
+		}
+		$current = isset($conf->entity) ? (int) $conf->entity : 1;
+		if ((int) $req['entity'] !== $current) {
+			throw new DoliNovaException('ENTITY_MISMATCH', $this->msg('ENTITY_MISMATCH'), 'entity');
+		}
 	}
 
 	/**

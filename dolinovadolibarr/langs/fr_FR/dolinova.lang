@@ -124,6 +124,7 @@ DoliNovaContactThirdPartyHelp=Laissez vide pour un contact non rattaché à un t
 DoliNovaErrForbidden=Action non autorisée
 DoliNovaErrEntityUseMultiCompany=Le module MultiCompany est actif : créez et gérez les entités depuis MultiCompany.
 DoliNovaErrEntityMainActive=L'entité principale (1) ne peut pas être désactivée.
+DoliNovaErrEntityMismatch=La société de la requête ne correspond pas à la session active. Rechargez l'application.
 
 # Dashboard
 DoliNovaDashKpiTiersTotal=Tiers
@@ -155,6 +156,7 @@ DoliNovaMenuBilling=Facturation
 DoliNovaMenuLogistics=Logistique
 DoliNovaMenuPurchasing=Achats
 DoliNovaMenuProjects=Projets
+DoliNovaMenuSupport=Support
 DoliNovaMenuHr=RH
 DoliNovaMenuAdmin=Administration
 DoliNovaMenuOther=Autres
@@ -163,3 +165,5 @@ DoliNovaErrModuleMissingDepends=Dépendances manquantes : %s
 DoliNovaErrModuleConflict=Conflit avec le module %s
 DoliNovaErrModuleRequiredBy=Requis par : %s
 DoliNovaErrNoGeneratedConfig=Pas de configuration générée pour ce module
+DoliNovaDashKpiTicketsOpen=Tickets ouverts
+DoliNovaDashKpiProjectsOpen=Projets ouverts

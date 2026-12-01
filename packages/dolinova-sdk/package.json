@@ -1,0 +1,24 @@
+{
+  "name": "@aplose/dolinova-sdk",
+  "version": "1.0.0",
+  "description": "DoliNova extension SDK (session, data, ui, theme, i18n) for level-3 Web Components",
+  "license": "GPL-3.0-or-later",
+  "type": "module",
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": ["dist", "LICENSE", "README.md"],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "prepare": "npm run build"
+  },
+  "devDependencies": {
+    "typescript": "~5.9.0"
+  }
+}

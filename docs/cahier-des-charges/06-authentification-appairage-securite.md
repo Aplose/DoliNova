@@ -22,6 +22,7 @@ Fonctionnement constaté dans DoliPhotos (`class/invite.class.php`, `class/devic
 2. **Appairage** : le téléphone ouvre le lien (ou saisit le code, ou colle une URL contenant `?k=`, `?pair=` ou `?code=`) ; la PWA envoie l'action `pair` avec un nom d'appareil, la plateforme et le user-agent.
 3. Le serveur vérifie l'invitation (active, non expirée, non utilisée), la marque utilisée, crée l'enregistrement appareil et renvoie un **jeton d'appareil** (stocké en clair seulement sur le téléphone, en hash côté serveur).
 4. Ensuite, chaque requête de la PWA vers `public/gateway.php` porte l'en-tête `X-DoliNova-Token`. Le gateway charge l'utilisateur rattaché à l'appareil, ses droits et son entité : **pas de session Dolibarr dans le navigateur du téléphone**, donc pas d'expiration de session qui bloquerait la synchronisation.
+5. **Une société par appareil** : l'entité de travail est celle de l'invitation / de l'appareil (`$device->entity`), fixée à l'appairage. Un utilisateur qui travaille sur deux filiales doit appairer le téléphone deux fois (une invitation par société). L'écran d'appairage le rappelle.
 5. La PWA (manifeste et service worker servis par `public/manifest.php` et `public/sw.php`) est installable depuis l'écran d'activation.
 
 | ID | Exigence |

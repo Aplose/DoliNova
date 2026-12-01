@@ -120,11 +120,50 @@ class DoliNovaObjectService
 	 * @param string $alias      Main table alias
 	 * @return string
 	 */
+	/**
+	 * Strict entity SQL fragment (current session only — no MultiCompany sharing expansion).
+	 *
+	 * @param string $alias Table alias
+	 * @return string Starts with " AND"
+	 */
+	public function entityEqualsSql($alias = 's')
+	{
+		global $conf;
+
+		$a = preg_replace('/[^a-z0-9_]/i', '', $alias);
+		if ($a === '') {
+			$a = 's';
+		}
+		return " AND ".$a.".entity = ".((int) $conf->entity);
+	}
+
+	/**
+	 * Ensure a linked object (third party, product, …) is visible in the current entity.
+	 *
+	 * @param string $element Descriptor element
+	 * @param int    $id      Row id
+	 * @param string $field   Error field name
+	 * @return void
+	 * @throws DoliNovaException
+	 */
+	public function assertLinkVisible($element, $id, $field = 'id')
+	{
+		$id = (int) $id;
+		if ($id <= 0) {
+			return;
+		}
+		$descriptor = $this->requireDescriptor(array('element' => $element));
+		if (!$this->isVisible($descriptor, $id)) {
+			throw new DoliNovaException('NOT_FOUND', $this->langs->transnoentitiesnoconv('DoliNovaErrNotFound'), $field);
+		}
+	}
+
 	public function visibilityWhere(array $descriptor, $alias = 's')
 	{
 		$element = $descriptor['element'];
 		$a = preg_replace('/[^a-z0-9_]/i', '', $alias);
-		$sql = " AND ".$a.".entity IN (".getEntity($element).")";
+		// Strict isolation: never widen to MultiCompany shared partners via getEntity().
+		$sql = $this->entityEqualsSql($a);
 
 		if ($element === 'societe') {
 			// Same rules as societe/list.php
@@ -322,7 +361,8 @@ class DoliNovaObjectService
 	{
 		$table = $this->tableOf($descriptor);
 		$idCol = $this->idColumn($descriptor);
-		$res = $this->db->query("SELECT tms FROM ".$this->db->prefix().$table." WHERE ".$idCol." = ".((int) $id));
+		$sql = "SELECT tms FROM ".$this->db->prefix().$table." as s WHERE s.".$idCol." = ".((int) $id).$this->entityEqualsSql('s');
+		$res = $this->db->query($sql);
 		if ($res && ($obj = $this->db->fetch_object($res)) && !empty($obj->tms)) {
 			return (int) $this->db->jdate($obj->tms);
 		}

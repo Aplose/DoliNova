@@ -178,11 +178,30 @@ export interface CatalogMenuGroup {
   items: CatalogMenu[];
 }
 
+export interface CatalogExtension {
+  module: string;
+  status: 'active' | 'disabled' | 'module_disabled' | string;
+  reason?: string | null;
+  source: 'module' | 'module-php' | 'bridge' | string;
+  level: number;
+  manifest?: Record<string, unknown> | null;
+}
+
+export interface CatalogWebComponent {
+  module: string;
+  tag: string;
+  script: string;
+  route: string;
+  sdk?: string;
+}
+
 export interface Catalog {
   hash: string;
   objects: CatalogObject[];
   menus: CatalogMenu[];
   menuGroups?: CatalogMenuGroup[];
+  extensions?: CatalogExtension[];
+  webComponents?: CatalogWebComponent[];
 }
 
 export type SchemaContext = 'list' | 'card' | 'create' | 'edit' | 'mobile-list' | 'mobile-card';

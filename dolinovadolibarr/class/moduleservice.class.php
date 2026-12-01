@@ -67,6 +67,18 @@ class DoliNovaModuleService
 			throw new DoliNovaException('FORBIDDEN', $this->langs->transnoentitiesnoconv('DoliNovaErrForbidden'));
 		}
 
+		dol_include_once('/dolinova/class/manifestservice.class.php');
+		$manifests = new DoliNovaManifestService($this->db, $this->user, $this->langs);
+		$extByModule = array();
+		foreach ($manifests->listExtensions() as $ext) {
+			$extByModule[$ext['module']] = array(
+				'status' => $ext['status'],
+				'reason' => $ext['reason'],
+				'source' => $ext['source'],
+				'level' => $ext['level'],
+			);
+		}
+
 		$items = array();
 		foreach ($this->iterateModules() as $row) {
 			$objMod = $row['obj'];
@@ -99,6 +111,7 @@ class DoliNovaModuleService
 				'configPageUrl' => $configUrl,
 				'hasGeneratedConfig' => !empty($params),
 				'canConfigure' => !empty($params) || $configUrl !== null,
+				'dolinovaExtension' => isset($extByModule[$id]) ? $extByModule[$id] : null,
 			);
 		}
 
@@ -180,8 +193,9 @@ class DoliNovaModuleService
 			$result = activateModule($modName);
 			$ok = is_array($result) ? empty($result['errors']) : ((int) $result > 0);
 		} else {
+			// unActivateModule returns '' on success, error message string on failure
 			$result = unActivateModule($modName);
-			$ok = ((int) $result > 0);
+			$ok = ($result === '' || $result === null || (is_numeric($result) && (int) $result >= 0));
 		}
 		if (!$ok) {
 			$msg = is_array($result) && !empty($result['errors'][0]) ? $result['errors'][0] : $this->langs->transnoentitiesnoconv('DoliNovaErrDolibarrError');

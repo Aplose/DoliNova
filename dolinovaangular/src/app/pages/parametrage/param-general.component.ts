@@ -7,9 +7,16 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
+import { RouterLink } from '@angular/router';
 import { AdminAjaxService } from '../../core/admin-ajax.service';
 import { ThemeService } from '../../core/theme.service';
 import { TranslatePipe, I18nService } from '../../i18n/i18n.service';
+
+interface ClassicPageStat {
+  path: string;
+  count: number;
+  last: string;
+}
 
 @Component({
   selector: 'dn-param-general',
@@ -23,6 +30,7 @@ import { TranslatePipe, I18nService } from '../../i18n/i18n.service';
     MatInputModule,
     MatSelectModule,
     MatSnackBarModule,
+    RouterLink,
     TranslatePipe,
   ],
   template: `
@@ -64,6 +72,43 @@ import { TranslatePipe, I18nService } from '../../i18n/i18n.service';
         </form>
       </mat-card-content>
     </mat-card>
+
+    <mat-card class="stats">
+      <mat-card-content>
+        <h2>{{ 'param.classicStats.title' | t }}</h2>
+        <p class="hint">{{ 'param.classicStats.hint' | t }}</p>
+        <p class="admin-links">
+          <a routerLink="/users">{{ 'users.title' | t }}</a>
+          ·
+          <a routerLink="/groups">{{ 'groups.title' | t }}</a>
+        </p>
+        @if (!classicPages().length) {
+          <p class="empty">{{ 'param.classicStats.empty' | t }}</p>
+        } @else {
+          <p class="total">{{ 'param.classicStats.total' | t: { n: classicTotal() } }}</p>
+          <table>
+            <thead>
+              <tr>
+                <th>{{ 'param.classicStats.path' | t }}</th>
+                <th>{{ 'param.classicStats.count' | t }}</th>
+                <th>{{ 'param.classicStats.last' | t }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (row of classicPages(); track row.path) {
+                <tr>
+                  <td>
+                    <a [routerLink]="['/classic']" [queryParams]="{ u: row.path }">{{ row.path }}</a>
+                  </td>
+                  <td>{{ row.count }}</td>
+                  <td>{{ row.last || '—' }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        }
+      </mat-card-content>
+    </mat-card>
   `,
   styles: `
     .form {
@@ -75,6 +120,45 @@ import { TranslatePipe, I18nService } from '../../i18n/i18n.service';
     .full {
       width: 100%;
     }
+    .stats {
+      margin-top: 16px;
+      h2 {
+        margin: 0 0 4px;
+        font: var(--mat-sys-title-medium);
+      }
+      .hint,
+      .empty {
+        color: var(--mat-sys-on-surface-variant);
+        margin: 0 0 12px;
+      }
+      .admin-links {
+        margin: 0 0 12px;
+        a {
+          color: var(--mat-sys-primary);
+        }
+      }
+      .total {
+        font: var(--mat-sys-label-large);
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        th,
+        td {
+          text-align: left;
+          padding: 6px 8px;
+          border-bottom: 1px solid color-mix(in srgb, var(--mat-sys-outline) 35%, transparent);
+          font: var(--mat-sys-body-medium);
+        }
+        th {
+          font: var(--mat-sys-label-large);
+        }
+        a {
+          color: var(--mat-sys-primary);
+          word-break: break-all;
+        }
+      }
+    }
   `,
 })
 export class ParamGeneralComponent implements OnInit {
@@ -85,6 +169,8 @@ export class ParamGeneralComponent implements OnInit {
   private readonly theme = inject(ThemeService);
 
   readonly busy = signal(false);
+  readonly classicPages = signal<ClassicPageStat[]>([]);
+  readonly classicTotal = signal(0);
   readonly form = this.fb.nonNullable.group({
     redirect_legacy: false,
     default_ui: false,
@@ -118,6 +204,13 @@ export class ParamGeneralComponent implements OnInit {
           pairing_max_attempts: Number(res.settings.pairing_max_attempts) || 10,
         });
       }
+      const stats = await this.ajax.get<{
+        success?: boolean;
+        pages?: ClassicPageStat[];
+        total?: number;
+      }>('parametrage', 'get-classic-stats');
+      this.classicPages.set(stats?.pages ?? []);
+      this.classicTotal.set(Number(stats?.total) || 0);
     } catch {
       this.snack.open(this.i18n.t('common.error'), undefined, { duration: 3000 });
     } finally {

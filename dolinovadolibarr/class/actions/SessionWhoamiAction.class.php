@@ -103,6 +103,7 @@ class DoliNovaSessionWhoamiAction implements DoliNovaActionInterface
 		$entitySvc = new DoliNovaEntityService($db, $user, $langs);
 		$entities = array();
 		try {
+			// Read-only path: ensureMainEntityRow (no DDL / no label rewrite) via listEntities.
 			$entities = $entitySvc->listEntities(true);
 		} catch (Exception $e) {
 			$entities = array();

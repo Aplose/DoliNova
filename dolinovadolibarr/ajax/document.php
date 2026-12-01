@@ -74,9 +74,9 @@ if (empty($object->last_main_doc)) {
 	exit('No document');
 }
 
-$full = DOL_DATA_ROOT.'/'.$object->last_main_doc;
+$full = dolinova_resolve_doc_path($object);
 $realData = realpath(DOL_DATA_ROOT);
-$realFile = realpath($full);
+$realFile = $full !== '' ? realpath($full) : false;
 if ($realFile === false || $realData === false || strpos($realFile, $realData) !== 0 || !is_readable($realFile)) {
 	http_response_code(404);
 	exit('File not found');

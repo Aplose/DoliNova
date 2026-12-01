@@ -257,8 +257,11 @@ function dolinova_user_in_pairing_groups($db, $fk_user)
 	if (empty($ids)) {
 		return true;
 	}
+	global $conf;
 	$sql = "SELECT COUNT(*) as nb FROM ".$db->prefix()."usergroup_user";
 	$sql .= " WHERE fk_user = ".((int) $fk_user)." AND fk_usergroup IN (".$db->sanitize(implode(',', $ids)).")";
+	// Scope membership to current entity (and entity 0 transverse links when present).
+	$sql .= " AND entity IN (0, ".((int) $conf->entity).")";
 	$res = $db->query($sql);
 	if (!$res) {
 		return false;
@@ -277,6 +280,47 @@ function dolinova_temp_dir()
 	$dir = DOL_DATA_ROOT.'/dolinova/temp';
 	dol_mkdir($dir);
 	return $dir;
+}
+
+/**
+ * Resolve a document file path for an object, honouring entity-scoped data dirs.
+ *
+ * @param object $object Dolibarr object with last_main_doc / entity
+ * @return string Absolute path (may not exist)
+ */
+function dolinova_resolve_doc_path($object)
+{
+	global $conf;
+
+	$rel = '';
+	if (is_object($object) && !empty($object->last_main_doc)) {
+		$rel = (string) $object->last_main_doc;
+	}
+	if ($rel === '') {
+		return '';
+	}
+	if (strpos($rel, DOL_DATA_ROOT) === 0) {
+		return $rel;
+	}
+	$full = DOL_DATA_ROOT.'/'.ltrim($rel, '/');
+	if (is_readable($full)) {
+		return $full;
+	}
+	$entity = 0;
+	if (is_object($object) && !empty($object->entity)) {
+		$entity = (int) $object->entity;
+	} elseif (!empty($conf->entity)) {
+		$entity = (int) $conf->entity;
+	}
+	if ($entity > 1) {
+		$alt = DOL_DATA_ROOT.'/'.$entity.'/'.ltrim($rel, '/');
+		if (is_readable($alt)) {
+			return $alt;
+		}
+		// Prefer entity-scoped layout even if the file is not there yet
+		return $alt;
+	}
+	return $full;
 }
 
 /**
