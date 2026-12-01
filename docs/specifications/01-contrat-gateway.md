@@ -1,6 +1,6 @@
 # Contrat du gateway — version 1
 
-Contrat d'échange entre l'app Angular (`angular/`) et le module (`dolibarr/`). Il est **normatif** : toute évolution incrémente `contractVersion` et met à jour ce fichier. Périmètre détaillé ici : actions nécessaires au **lot 0** (objet Tiers, `element = societe`). Les autres actions suivront le même modèle.
+Contrat d'échange entre l'app Angular (`dolinovaangular/`) et le module (`dolinovadolibarr/`). Il est **normatif** : toute évolution incrémente `contractVersion` et met à jour ce fichier. Périmètre détaillé ici : actions nécessaires au **lot 0** (objet Tiers, `element = societe`). Les autres actions suivront le même modèle.
 
 ## 1. Transport
 
@@ -210,7 +210,7 @@ Vérifie le jeton ; met à jour `date_last_seen`, `last_ip`, `app_version`. Rép
 
 ## 5. Registre d'actions (PHP)
 
-Chaque action est une classe `dolibarr/class/actions/<Famille><Verbe>Action.class.php` implémentant :
+Chaque action est une classe `dolinovadolibarr/class/actions/<Famille><Verbe>Action.class.php` implémentant :
 
 ```php
 interface DoliNovaActionInterface

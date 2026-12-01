@@ -27,18 +27,18 @@
 The repository keeps three independent parts:
 
 ```
-dolibarr/   Dolibarr module = content of htdocs/custom/dolinova/
-            (descriptor, AJAX gateway, device endpoint, SQL, compat layer, admin)
-angular/    Angular PWA source; `ng build` outputs into dolibarr/app/browser/
-docs/       Project documentation
+dolinovadolibarr/   Dolibarr module = content of htdocs/custom/dolinova/
+                    (descriptor, AJAX gateway, device endpoint, SQL, compat layer, admin)
+dolinovaangular/    Angular PWA source; `ng build` outputs into dolinovadolibarr/app/browser/
+docs/               Project documentation
   cahier-des-charges/   Full functional & technical specification (FR)
   adr/                  Architecture Decision Records
   specifications/       Detailed, normative specs (gateway contract, SQL, module descriptor, lot 0)
   registre-proxys.md    Business logic taken from Dolibarr pages
-schemas/    JSON schemas (module manifest)
+schemas/            JSON schemas (module manifest)
 ```
 
-`dolibarr/` never depends on `angular/` sources, only on its build output; `angular/` only talks to `dolibarr/` through the versioned gateway contract.
+`dolinovadolibarr/` never depends on `dolinovaangular/` sources, only on its build output; `dolinovaangular/` only talks to `dolinovadolibarr/` through the versioned gateway contract.
 
 ## Documentation
 

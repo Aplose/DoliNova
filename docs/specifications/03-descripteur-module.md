@@ -79,7 +79,7 @@ Les droits métier (lire/créer/supprimer un tiers…) restent ceux de Dolibarr.
 ## Fichiers du module (lot 0)
 
 ```
-dolibarr/
+dolinovadolibarr/
   core/modules/modDoliNova.class.php
   core/triggers/interface_99_modDoliNova_DoliNovaTriggers.class.php
   class/gateway.class.php

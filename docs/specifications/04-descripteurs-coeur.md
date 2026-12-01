@@ -7,8 +7,8 @@ Constat Dolibarr 24.0.4 pour `Societe` : `$fields` déclare 85 colonnes, mais la
 ## 1. Emplacement et versionnement
 
 ```
-dolibarr/descriptors/core/<element>.php          version par défaut (Dolibarr 24)
-dolibarr/descriptors/core/v25/<element>.php      surcharge éventuelle pour Dolibarr 25 (fusionnée par-dessus)
+dolinovadolibarr/descriptors/core/<element>.php          version par défaut (Dolibarr 24)
+dolinovadolibarr/descriptors/core/v25/<element>.php      surcharge éventuelle pour Dolibarr 25 (fusionnée par-dessus)
 ```
 
 Le chargeur prend le fichier de base puis applique, dans l'ordre, les surcharges des versions ≤ version Dolibarr installée.

@@ -1,6 +1,6 @@
 # Modèle de données — tables `llx_dolinova_*`
 
-Conventions Dolibarr : un fichier `dolibarr/sql/llx_dolinova_<table>.sql` (création) et un fichier `llx_dolinova_<table>.key.sql` (index et clés) par table, chargés par `_load_tables('/dolinova/sql/')` dans `init()` du descripteur. Le préfixe `llx_` est remplacé à l'installation. Types compatibles MariaDB/MySQL **et** PostgreSQL (le script de conversion de Dolibarr gère `integer AUTO_INCREMENT PRIMARY KEY`, `datetime`, `timestamp`). Toutes les tables portent `entity`.
+Conventions Dolibarr : un fichier `dolinovadolibarr/sql/llx_dolinova_<table>.sql` (création) et un fichier `llx_dolinova_<table>.key.sql` (index et clés) par table, chargés par `_load_tables('/dolinova/sql/')` dans `init()` du descripteur. Le préfixe `llx_` est remplacé à l'installation. Types compatibles MariaDB/MySQL **et** PostgreSQL (le script de conversion de Dolibarr gère `integer AUTO_INCREMENT PRIMARY KEY`, `datetime`, `timestamp`). Toutes les tables portent `entity`.
 
 Tables du **lot 0** : `invite`, `device`, `oplog`, `idmap`, `tombstone`. Tables des lots suivants (structure indicative) : `layout`, `view`, `theme`.
 
