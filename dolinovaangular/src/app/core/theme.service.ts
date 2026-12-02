@@ -15,7 +15,7 @@ export class ThemeService {
     const brand = runtimeConfig().brand;
     if (brand?.title) {
       this.brandTitle.set(brand.title);
-      document.title = brand.title;
+      // document.title is owned by App.windowTitle (brand — page context).
     }
     if (brand?.primaryColor && /^#[0-9A-Fa-f]{6}$/.test(brand.primaryColor)) {
       this.primaryColor.set(brand.primaryColor);

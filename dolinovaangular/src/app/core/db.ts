@@ -28,6 +28,8 @@ export interface OutboxOp {
   opId: string;
   action: 'object.create' | 'object.update' | 'object.delete';
   element: string;
+  /** Entity id when the op was created (boot entity) — sent on sync.push (N1/N2). */
+  entity?: number;
   /** Temp id for a creation (or the object targeted by an update of a temp object). */
   localId?: string;
   params: Record<string, any>;
@@ -82,6 +84,14 @@ export class AppDb extends Dexie {
       meta: 'key',
     });
     this.version(2).stores({
+      objects: '[element+id], element, localId, dirty, updatedAt',
+      outbox: '++seq, &opId, status, element, localId',
+      idmap: 'localId, [element+id]',
+      meta: 'key',
+      files: 'key, element, updatedAt',
+    });
+    // v3: optional OutboxOp.entity (no new index) — stamp entity at enqueue time.
+    this.version(3).stores({
       objects: '[element+id], element, localId, dirty, updatedAt',
       outbox: '++seq, &opId, status, element, localId',
       idmap: 'localId, [element+id]',

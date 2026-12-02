@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { MatAutocompleteModule } from '@angular/material/autocomplete';
@@ -81,12 +81,21 @@ export class DocumentDetailComponent {
 
   readonly totalsEstimated = signal(false);
 
-  readonly element: string =
-    (this.route.snapshot.data['element'] as string | undefined) ?? this.route.snapshot.paramMap.get('element') ?? '';
-  readonly isNew: boolean = this.route.snapshot.data['mode'] === 'new';
+  /** Reactive: document routes share DocumentDetailComponent across elements. */
+  private readonly params = toSignal(this.route.paramMap, { initialValue: this.route.snapshot.paramMap });
+  private readonly dataMap = toSignal(this.route.data, { initialValue: this.route.snapshot.data });
+  readonly element = computed(
+    () =>
+      (this.dataMap()?.['element'] as string | undefined) ??
+      this.params()?.get('element') ??
+      '',
+  );
+  readonly isNew = computed(() => this.dataMap()?.['mode'] === 'new');
 
-  private readonly params = toSignal(this.route.paramMap);
   readonly id = computed<number | null>(() => {
+    if (this.isNew()) {
+      return null;
+    }
     const raw = this.params()?.get('id');
     if (!raw || !/^\d+$/.test(raw)) {
       return null;
@@ -116,8 +125,9 @@ export class DocumentDetailComponent {
   readonly columns = ['label', 'qty', 'subprice', 'tva_tx', 'total_ht', 'actions'];
 
   readonly title = computed(() => {
-    if (this.isNew) {
-      const label = this.meta.catalog()?.objects.find((o) => o.element === this.element)?.label ?? this.element;
+    if (this.isNew()) {
+      const el = this.element();
+      const label = this.meta.catalog()?.objects.find((o) => o.element === el)?.label ?? el;
       return this.i18n.t('obj.newTitle', { label });
     }
     const h = this.header();
@@ -131,68 +141,112 @@ export class DocumentDetailComponent {
 
   readonly isDraft = computed(() => this.status() === 0);
   readonly canWrite = computed(() => {
-    const r = this.gateway.whoamiData()?.rights?.[this.element];
+    const r = this.gateway.whoamiData()?.rights?.[this.element()];
     return r ? r['creer'] !== false : true;
   });
   readonly convertTarget = computed(() => {
-    if (this.element === 'propal' && !this.isDraft()) {
+    if (this.element() === 'propal' && !this.isDraft()) {
       return 'commande';
     }
-    if (this.element === 'commande' && !this.isDraft()) {
+    if (this.element() === 'commande' && !this.isDraft()) {
       return 'facture';
     }
     return null;
   });
   readonly pdfUrl = signal<string | null>(null);
 
+  private schemaToken = 0;
+
   constructor() {
-    void this.meta.getSchema(this.element, this.isNew ? 'create' : 'card').then((s) => this.cardSchema.set(s));
-    void this.meta.getSchema(this.element, this.isNew ? 'create' : 'edit').then((s) => this.formSchema.set(s));
-    if (this.isNew) {
-      this.editingHeader.set(true);
-      this.loading.set(false);
-      const defaults: Record<string, any> = {};
-      // Defaults applied once schema arrives via effect-like then.
-      void this.meta.getSchema(this.element, 'create').then((s) => {
-        for (const f of s.fields) {
-          if (f.default !== undefined && f.default !== null) {
-            defaults[f.key] = f.default;
-          }
+    effect(() => {
+      const el = this.element();
+      const isNew = this.isNew();
+      if (!el) {
+        return;
+      }
+      const token = ++this.schemaToken;
+      untracked(() => {
+        this.cardSchema.set(null);
+        this.formSchema.set(null);
+        this.header.set(null);
+        this.lines.set([]);
+        this.totals.set({ total_ht: 0, total_tva: 0, total_ttc: 0 });
+        this.editingHeader.set(isNew);
+        this.serverErrors.set({});
+        this.formValues.set({});
+        this.pdfUrl.set(null);
+        if (isNew) {
+          this.loading.set(false);
         }
-        this.formValues.set(defaults);
       });
-    } else {
-      void this.reload();
-    }
+      void this.meta.getSchema(el, isNew ? 'create' : 'card').then((s) => {
+        if (token === this.schemaToken && this.element() === el) {
+          this.cardSchema.set(s);
+        }
+      });
+      void this.meta.getSchema(el, isNew ? 'create' : 'edit').then((s) => {
+        if (token !== this.schemaToken || this.element() !== el) {
+          return;
+        }
+        this.formSchema.set(s);
+        if (isNew) {
+          const defaults: Record<string, any> = {};
+          for (const f of s.fields) {
+            if (f.default !== undefined && f.default !== null) {
+              defaults[f.key] = f.default;
+            }
+          }
+          this.formValues.set(defaults);
+        }
+      });
+    });
+
+    effect(() => {
+      const el = this.element();
+      const id = this.id();
+      const isNew = this.isNew();
+      if (!isNew && id != null && el) {
+        untracked(() => void this.reload());
+      }
+    });
   }
 
   async reload(): Promise<void> {
     const id = this.id();
-    if (id == null) {
+    const el = this.element();
+    if (id == null || !el) {
       return;
     }
     this.loading.set(true);
     try {
       const env = await this.gateway.call<{ object: Record<string, any> }>({
         action: 'object.read',
-        element: this.element,
+        element: el,
         params: { id },
       });
+      if (this.id() !== id || this.element() !== el) {
+        return;
+      }
       if (env.ok && env.data?.object) {
         this.header.set(env.data.object);
         this.formValues.set({ ...env.data.object });
       }
       const linesEnv = await this.gateway.call<LinesPayload>({
         action: 'line.list',
-        element: this.element,
+        element: el,
         params: { id },
       });
+      if (this.id() !== id || this.element() !== el) {
+        return;
+      }
       if (linesEnv.ok && linesEnv.data) {
         this.lines.set(linesEnv.data.lines ?? []);
         this.totals.set(linesEnv.data.totals ?? { total_ht: 0, total_tva: 0, total_ttc: 0 });
       }
     } finally {
-      this.loading.set(false);
+      if (this.id() === id && this.element() === el) {
+        this.loading.set(false);
+      }
     }
   }
 
@@ -203,8 +257,8 @@ export class DocumentDetailComponent {
   }
 
   cancelHeader(): void {
-    if (this.isNew) {
-      void this.router.navigate(['/', this.element]);
+    if (this.isNew()) {
+      void this.router.navigate(['/', this.element()]);
       return;
     }
     this.editingHeader.set(false);
@@ -215,10 +269,10 @@ export class DocumentDetailComponent {
     this.busy.set(true);
     this.serverErrors.set({});
     try {
-      if (this.isNew) {
+      if (this.isNew()) {
         const env = await this.gateway.call<{ id: number; object: Record<string, any> }>({
           action: 'object.create',
-          element: this.element,
+          element: this.element(),
           params: { values },
         });
         if (!env.ok) {
@@ -226,7 +280,7 @@ export class DocumentDetailComponent {
           return;
         }
         this.snack.open(this.i18n.t('obj.saved'), undefined, { duration: 2500 });
-        await this.router.navigate(['/', this.element, env.data!.id], { replaceUrl: true });
+        await this.router.navigate(['/', this.element(), env.data!.id], { replaceUrl: true });
         return;
       }
       const id = this.id();
@@ -235,7 +289,7 @@ export class DocumentDetailComponent {
       }
       const env = await this.gateway.call<{ object: Record<string, any> }>({
         action: 'object.update',
-        element: this.element,
+        element: this.element(),
         params: { id, values },
       });
       if (!env.ok) {
@@ -277,7 +331,7 @@ export class DocumentDetailComponent {
     try {
       const env = await this.gateway.call<LinesPayload>({
         action: 'line.add',
-        element: this.element,
+        element: this.element(),
         params: {
           id,
           line: {
@@ -313,7 +367,7 @@ export class DocumentDetailComponent {
     try {
       const env = await this.gateway.call<LinesPayload>({
         action: 'line.delete',
-        element: this.element,
+        element: this.element(),
         params: { id, lineId: line.id },
       });
       if (env.ok && env.data) {
@@ -337,7 +391,7 @@ export class DocumentDetailComponent {
     try {
       const env = await this.gateway.call<{ object: Record<string, any> }>({
         action: 'workflow.validate',
-        element: this.element,
+        element: this.element(),
         params: { id },
       });
       if (!env.ok) {
@@ -363,7 +417,7 @@ export class DocumentDetailComponent {
     try {
       const env = await this.gateway.call<{ id: number; element: string }>({
         action: 'workflow.convert',
-        element: this.element,
+        element: this.element(),
         params: { id, target },
       });
       if (!env.ok || !env.data) {
@@ -385,7 +439,7 @@ export class DocumentDetailComponent {
     try {
       // OFF-05: serve cached PDF when offline.
       if (!this.connectivity.online()) {
-        const cached = await this.files.getBlobUrl(this.element, id, 'document.pdf');
+        const cached = await this.files.getBlobUrl(this.element(), id, 'document.pdf');
         if (cached) {
           this.pdfUrl.set(cached);
           window.open(cached, '_blank');
@@ -396,7 +450,7 @@ export class DocumentDetailComponent {
       }
       const env = await this.gateway.call<{ url?: string; contentBase64?: string; mime?: string; filename?: string }>({
         action: 'workflow.builddoc',
-        element: this.element,
+        element: this.element(),
         params: { id },
       });
       if (!env.ok || !env.data) {
@@ -405,7 +459,7 @@ export class DocumentDetailComponent {
       }
       if (env.data.contentBase64) {
         const blob = this.b64toBlob(env.data.contentBase64, env.data.mime || 'application/pdf');
-        await this.files.putBlob(this.element, id, 'document.pdf', blob, env.data.mime || 'application/pdf');
+        await this.files.putBlob(this.element(), id, 'document.pdf', blob, env.data.mime || 'application/pdf');
         const url = URL.createObjectURL(blob);
         this.pdfUrl.set(url);
         window.open(url, '_blank');
@@ -427,7 +481,7 @@ export class DocumentDetailComponent {
     try {
       const env = await this.gateway.call<{ sent: boolean; to: string }>({
         action: 'workflow.sendmail',
-        element: this.element,
+        element: this.element(),
         params: { id },
       });
       if (!env.ok) {
@@ -449,7 +503,7 @@ export class DocumentDetailComponent {
     try {
       const env = await this.gateway.call<{ object: Record<string, any>; paye: number }>({
         action: 'workflow.addPayment',
-        element: this.element,
+        element: this.element(),
         params: { id },
       });
       if (!env.ok) {

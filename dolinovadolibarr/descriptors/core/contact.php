@@ -48,10 +48,10 @@ return array(
 	'hookContexts' => array('contactcard', 'globalcard'),
 	'menu' => array('id' => 'contacts', 'route' => '/contact', 'position' => 20, 'group' => 'crm'),
 	'sections' => array(
-		array('key' => 'main',     'label' => 'General',  'position' => 10),
-		array('key' => 'tiers',    'label' => 'ThirdParty', 'position' => 15),
-		array('key' => 'address',  'label' => 'Address',  'position' => 20),
-		array('key' => 'contact',  'label' => 'Contact',  'position' => 30),
+		array('key' => 'main',     'label' => 'General',  'position' => 10, 'icon' => 'badge'),
+		array('key' => 'tiers',    'label' => 'ThirdParty', 'position' => 15, 'icon' => 'groups'),
+		array('key' => 'address',  'label' => 'Address',  'position' => 20, 'icon' => 'place'),
+		array('key' => 'contact',  'label' => 'Contact',  'position' => 30, 'icon' => 'call'),
 	),
 	'fields' => array(
 		'lastname'     => array('required' => 1, 'visible' => 1, 'section' => 'main', 'contexts' => 'list,card,create,edit'),

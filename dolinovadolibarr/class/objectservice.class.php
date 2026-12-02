@@ -152,7 +152,18 @@ class DoliNovaObjectService
 		if ($id <= 0) {
 			return;
 		}
-		$descriptor = $this->requireDescriptor(array('element' => $element));
+		$element = (string) $element;
+		// Dictionary / non-managed targets (c_country, c_tva, …) are not DoliNova elements.
+		if ($element === '' || strpos($element, 'c_') === 0 || !preg_match('/^[a-z][a-z0-9_]*$/', $element)) {
+			return;
+		}
+		$descriptor = $this->descriptors->load($element);
+		if ($descriptor === null) {
+			return;
+		}
+		if (!empty($descriptor['module']) && !isModEnabled($descriptor['module'])) {
+			return;
+		}
 		if (!$this->isVisible($descriptor, $id)) {
 			throw new DoliNovaException('NOT_FOUND', $this->langs->transnoentitiesnoconv('DoliNovaErrNotFound'), $field);
 		}
@@ -466,7 +477,18 @@ class DoliNovaObjectService
 	{
 		$table = $this->compat->getTableName($object);
 		$columns = $this->readColumns($descriptor, $object);
+		// Drop phantom fields present in CommonObject::$fields but absent from the real table
+		// (e.g. Account::$fields['accountancy_journal']).
+		$real = $this->tableColumnSet($table);
+		if ($real) {
+			$columns = array_values(array_filter($columns, function ($column) use ($real) {
+				return isset($real[$column]);
+			}));
+		}
 		$idCol = $this->idColumn($descriptor);
+		if (!in_array($idCol, $columns, true) && isset($real[$idCol])) {
+			array_unshift($columns, $idCol);
+		}
 		$sql = "SELECT s.".implode(', s.', array_map(array($this, 'safeColumn'), $columns));
 		$sql .= " FROM ".$this->db->prefix().$table." as s WHERE s.".$idCol." = ".((int) $object->id);
 		$res = $this->db->query($sql);
@@ -523,6 +545,35 @@ class DoliNovaObjectService
 	public function safeColumn($column)
 	{
 		return preg_replace('/[^a-zA-Z0-9_]/', '', (string) $column);
+	}
+
+	/**
+	 * Cached set of physical columns for a table (without prefix).
+	 *
+	 * @param string $table Table name without prefix
+	 * @return array<string,true>
+	 */
+	protected function tableColumnSet($table)
+	{
+		static $cache = array();
+		$table = preg_replace('/[^a-zA-Z0-9_]/', '', (string) $table);
+		if ($table === '') {
+			return array();
+		}
+		if (isset($cache[$table])) {
+			return $cache[$table];
+		}
+		$set = array();
+		$res = $this->db->query("SHOW COLUMNS FROM ".$this->db->prefix().$table);
+		if ($res) {
+			while ($obj = $this->db->fetch_object($res)) {
+				if (!empty($obj->Field)) {
+					$set[$obj->Field] = true;
+				}
+			}
+		}
+		$cache[$table] = $set;
+		return $set;
 	}
 
 	/**

@@ -2,6 +2,7 @@ import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core'
 import { toSignal } from '@angular/core/rxjs-interop';
 import { liveQuery } from 'dexie';
 import { from } from 'rxjs';
+import { runtimeConfig } from './config';
 import { AppDb, OutboxOp, StoredObject } from './db';
 import { ConnectivityService } from './connectivity.service';
 import { DeviceService } from './device.service';
@@ -430,10 +431,12 @@ export class OutboxService {
     dependsOn: string[],
     localId?: string,
   ): OutboxOp {
+    const bootEntity = runtimeConfig().entity;
     return {
       opId: uuidv7(),
       action,
       element,
+      entity: bootEntity && bootEntity > 0 ? bootEntity : undefined,
       localId,
       params,
       dependsOn,

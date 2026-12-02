@@ -17,12 +17,14 @@ import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { Schema, SchemaField } from '../core/models';
 import { I18nService, TranslatePipe } from '../i18n/i18n.service';
+import { HtmlEditorComponent } from './html-editor.component';
 import { LinkAutocompleteComponent } from './link-autocomplete.component';
-import { groupFields, isAutoCode, widgetOf } from './schema-utils';
+import { LinkMultiselectComponent } from './link-multiselect.component';
+import { fieldIcon, groupFields, isAutoCode, widgetOf } from './schema-utils';
 
 /**
- * Generic form driven by `meta.schema`: sections, `required`, and the widgets
- * text / select / checkbox / email / phone / url / textarea / autocomplete (+ number, date).
+ * Generic form driven by `meta.schema`: sections, `required`, and widgets
+ * text / select / checkbox / email / phone / url / textarea / autocomplete / multiselect / html.
  */
 @Component({
   selector: 'dn-entity-form',
@@ -36,6 +38,8 @@ import { groupFields, isAutoCode, widgetOf } from './schema-utils';
     MatButtonModule,
     MatIconModule,
     LinkAutocompleteComponent,
+    LinkMultiselectComponent,
+    HtmlEditorComponent,
     TranslatePipe,
   ],
   templateUrl: './entity-form.component.html',
@@ -66,7 +70,12 @@ export class EntityFormComponent {
       if (f.visible === false) {
         continue;
       }
-      const initial = vals[f.key] ?? (f.default !== undefined ? f.default : widgetOf(f) === 'checkbox' ? false : null);
+      let initial = vals[f.key] ?? (f.default !== undefined ? f.default : widgetOf(f) === 'checkbox' ? false : null);
+      if (widgetOf(f) === 'multiselect' || (widgetOf(f) === 'select' && f.multiple)) {
+        if (!Array.isArray(initial)) {
+          initial = initial == null || initial === '' ? [] : [initial];
+        }
+      }
       const validators = [];
       if (f.required && !isAutoCode(f.key, initial)) {
         validators.push(Validators.required);
@@ -84,7 +93,6 @@ export class EntityFormComponent {
   });
 
   constructor() {
-    // Show server-side validation errors on the matching fields.
     effect(() => {
       const errors = this.serverErrors();
       const form = this.form();
@@ -102,6 +110,10 @@ export class EntityFormComponent {
 
   widget(f: SchemaField): string {
     return widgetOf(f);
+  }
+
+  icon(f: SchemaField): string | null {
+    return fieldIcon(f);
   }
 
   autoCode(f: SchemaField): boolean {
@@ -142,7 +154,6 @@ export class EntityFormComponent {
         continue;
       }
       if (c.disabled) {
-        // Readonly fields are never submitted; an automatic code is ("auto" = numbered by the server).
         if (isAutoCode(f.key, c.value) && !f.readonly) {
           out[f.key] = c.value;
         }

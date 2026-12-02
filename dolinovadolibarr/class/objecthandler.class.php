@@ -46,6 +46,7 @@ abstract class DoliNovaObjectHandler
 		'ticket' => array('class' => 'DoliNovaGenericObjectHandler', 'file' => '/dolinova/class/handlers/genericobjecthandler.class.php'),
 		'fichinter' => array('class' => 'DoliNovaGenericObjectHandler', 'file' => '/dolinova/class/handlers/genericobjecthandler.class.php'),
 		'stock' => array('class' => 'DoliNovaGenericObjectHandler', 'file' => '/dolinova/class/handlers/genericobjecthandler.class.php'),
+		'bank_account' => array('class' => 'DoliNovaGenericObjectHandler', 'file' => '/dolinova/class/handlers/genericobjecthandler.class.php'),
 		'shipping' => array('class' => 'DoliNovaGenericObjectHandler', 'file' => '/dolinova/class/handlers/genericobjecthandler.class.php'),
 		'order_supplier' => array('class' => 'DoliNovaGenericObjectHandler', 'file' => '/dolinova/class/handlers/genericobjecthandler.class.php'),
 		'invoice_supplier' => array('class' => 'DoliNovaGenericObjectHandler', 'file' => '/dolinova/class/handlers/genericobjecthandler.class.php'),
@@ -339,12 +340,15 @@ abstract class DoliNovaObjectHandler
 			throw $this->invalid($key, $def['label'], 'ErrorBadValueForParameter');
 		}
 
-		// Options (select / radio / status)
-		if ($def['options'] !== null && $value !== null && $value !== '') {
+		// Options (select / radio / status). Empty options[] means the dict failed to load — do not
+		// reject every value (classic bug for c_tva when the label column was wrong).
+		if ($def['options'] !== null && is_array($def['options']) && count($def['options']) > 0 && $value !== null && $value !== '') {
 			$match = null;
 			foreach ($def['options'] as $option) {
-				if ((string) $option['value'] === (string) $value) {
-					$match = $option['value'];
+				// Float-tolerant compare for VAT rates ("21" vs "21.000")
+				$ov = $option['value'];
+				if ((string) $ov === (string) $value || (is_numeric($ov) && is_numeric($value) && (float) $ov === (float) $value)) {
+					$match = $ov;
 					break;
 				}
 			}

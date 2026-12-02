@@ -88,13 +88,7 @@ class DoliNovaLineService
 	 */
 	public function serializeLines($object)
 	{
-		if (empty($object->lines) || !is_array($object->lines)) {
-			if (method_exists($object, 'fetch_lines')) {
-				$object->fetch_lines();
-			} elseif (method_exists($object, 'getLinesArray')) {
-				$object->getLinesArray();
-			}
-		}
+		$this->loadLines($object);
 		$lines = array();
 		foreach ((array) $object->lines as $line) {
 			$lines[] = $this->serializeLine($line);
@@ -110,6 +104,35 @@ class DoliNovaLineService
 	}
 
 	/**
+	 * Load lines with the API that matches the object (shipping free lines ≠ order-based fetch_lines).
+	 *
+	 * @param CommonObject $object Document
+	 * @return void
+	 */
+	protected function loadLines($object)
+	{
+		$element = isset($object->element) ? (string) $object->element : '';
+		if ($element === 'shipping' || $element === 'expedition') {
+			if (method_exists($object, 'fetch_lines_free')) {
+				$object->fetch_lines_free();
+				return;
+			}
+			if (method_exists($object, 'getLinesArray')) {
+				$object->getLinesArray();
+				return;
+			}
+		}
+		if (!empty($object->lines) && is_array($object->lines)) {
+			return;
+		}
+		if (method_exists($object, 'fetch_lines')) {
+			$object->fetch_lines();
+		} elseif (method_exists($object, 'getLinesArray')) {
+			$object->getLinesArray();
+		}
+	}
+
+	/**
 	 * @param object $line Line object
 	 * @return array
 	 */
@@ -122,7 +145,7 @@ class DoliNovaLineService
 			'product_ref' => isset($line->product_ref) ? (string) $line->product_ref : (isset($line->ref) ? (string) $line->ref : ''),
 			'product_label' => isset($line->product_label) ? (string) $line->product_label : (isset($line->label) ? (string) $line->label : ''),
 			'desc' => isset($line->desc) ? (string) $line->desc : (isset($line->description) ? (string) $line->description : ''),
-			'qty' => isset($line->qty) ? (float) $line->qty : 0.0,
+			'qty' => isset($line->qty) ? (float) $line->qty : (isset($line->qty_shipped) ? (float) $line->qty_shipped : 0.0),
 			'subprice' => isset($line->subprice) ? (float) $line->subprice : 0.0,
 			'tva_tx' => isset($line->tva_tx) ? (float) $line->tva_tx : 0.0,
 			'remise_percent' => isset($line->remise_percent) ? (float) $line->remise_percent : 0.0,
@@ -131,6 +154,7 @@ class DoliNovaLineService
 			'total_ttc' => isset($line->total_ttc) ? (float) $line->total_ttc : 0.0,
 			'product_type' => isset($line->product_type) ? (int) $line->product_type : (isset($line->type) ? (int) $line->type : 0),
 			'rang' => isset($line->rang) ? (int) $line->rang : 0,
+			'fk_entrepot' => !empty($line->fk_entrepot) ? (int) $line->fk_entrepot : (!empty($line->entrepot_id) ? (int) $line->entrepot_id : 0),
 		);
 	}
 
@@ -170,6 +194,22 @@ class DoliNovaLineService
 		$desc = isset($params['desc']) ? (string) $params['desc'] : '';
 		$type = isset($params['product_type']) ? (int) $params['product_type'] : 0;
 		$label = isset($params['label']) ? (string) $params['label'] : '';
+		$originLineId = 0;
+		if (!empty($params['origin_line_id'])) {
+			$originLineId = (int) $params['origin_line_id'];
+		} elseif (!empty($params['fk_origin_line'])) {
+			$originLineId = (int) $params['fk_origin_line'];
+		} elseif (!empty($params['fk_elementdet'])) {
+			$originLineId = (int) $params['fk_elementdet'];
+		}
+		$warehouseId = 0;
+		if (!empty($params['fk_entrepot'])) {
+			$warehouseId = (int) $params['fk_entrepot'];
+		} elseif (!empty($params['fk_warehouse'])) {
+			$warehouseId = (int) $params['fk_warehouse'];
+		} elseif (!empty($params['entrepot_id'])) {
+			$warehouseId = (int) $params['entrepot_id'];
+		}
 
 		if ($fkProduct > 0) {
 			$this->svc->assertLinkVisible('product', $fkProduct, 'fk_product');
@@ -205,6 +245,13 @@ class DoliNovaLineService
 			$result = $object->addline($desc, $pu, $qty, $tva, 0, 0, $fkProduct, $remise, 0, 0, 'HT', 0, '', '', $type, -1, 0, 0, null, 0, $label);
 		} elseif ($element === 'facture') {
 			$result = $object->addline($desc, $pu, $qty, $tva, 0, 0, $fkProduct, $remise, '', '', 0, 0, 0, 'HT', 0, $type, -1, 0, '', 0, 0, null, 0, $label);
+		} elseif ($element === 'order_supplier') {
+			$result = $object->addline($desc, $pu, $qty, $tva, 0, 0, $fkProduct, 0, '', $remise, 'HT', 0, $type);
+		} elseif ($element === 'invoice_supplier') {
+			// FactureFournisseur::addline($desc, $pu, $txtva, $txlocaltax1, $txlocaltax2, $qty, $fk_product, ...)
+			$result = $object->addline($desc, $pu, $tva, 0, 0, $qty, $fkProduct, $remise, 0, 0, 0, 0, 'HT', $type);
+		} elseif ($element === 'shipping') {
+			$result = $this->addShippingLine($object, $fkProduct, $qty, $desc, $originLineId, $warehouseId);
 		} else {
 			throw new DoliNovaException('BAD_REQUEST', $this->langs->transnoentitiesnoconv('DoliNovaErrBadRequest'), 'element');
 		}
@@ -223,6 +270,52 @@ class DoliNovaLineService
 	}
 
 	/**
+	 * Add a shipping line (free product line, or from an order line when origin_line_id is set).
+	 *
+	 * @param Expedition $object
+	 * @param int        $fkProduct
+	 * @param float      $qty
+	 * @param string     $desc
+	 * @param int        $originLineId
+	 * @param int        $warehouseId
+	 * @return int
+	 */
+	protected function addShippingLine($object, $fkProduct, $qty, $desc, $originLineId, $warehouseId)
+	{
+		if ($originLineId > 0) {
+			if ($warehouseId <= 0) {
+				$warehouseId = $this->defaultWarehouseId();
+			}
+			if (!method_exists($object, 'create_line')) {
+				throw new DoliNovaException('BAD_REQUEST', $this->langs->transnoentitiesnoconv('DoliNovaErrBadRequest'), 'element');
+			}
+			return (int) $object->create_line($warehouseId, $originLineId, $qty, 0, array(), 0, $fkProduct);
+		}
+
+		if ($fkProduct <= 0 && $desc === '') {
+			throw new DoliNovaException('VALIDATION_FAILED', $this->langs->transnoentitiesnoconv('ErrorFieldRequired', 'Product'), 'fk_product');
+		}
+		if (!method_exists($object, 'addlinefree')) {
+			throw new DoliNovaException('BAD_REQUEST', $this->langs->transnoentitiesnoconv('DoliNovaErrBadRequest'), 'element');
+		}
+		$elementType = $fkProduct > 0 ? 'product' : 'free';
+		return (int) $object->addlinefree($qty, $elementType, $fkProduct, null, -1, $desc, 0);
+	}
+
+	/**
+	 * @return int
+	 */
+	protected function defaultWarehouseId()
+	{
+		$sql = "SELECT rowid FROM ".$this->db->prefix()."entrepot WHERE entity IN (0,".((int) $GLOBALS['conf']->entity).") AND statut = 1 ORDER BY rowid ASC LIMIT 1";
+		$res = $this->db->query($sql);
+		if ($res && ($obj = $this->db->fetch_object($res))) {
+			return (int) $obj->rowid;
+		}
+		return 0;
+	}
+
+	/**
 	 * Update an existing line.
 	 *
 	 * @param array $descriptor Descriptor
@@ -235,7 +328,7 @@ class DoliNovaLineService
 	{
 		$object = $this->fetchDocument($descriptor, $docId);
 		$this->requireDraft($object);
-		$object->fetch_lines();
+		$this->loadLines($object);
 
 		$current = null;
 		foreach ((array) $object->lines as $line) {
@@ -249,13 +342,14 @@ class DoliNovaLineService
 			throw new DoliNovaException('NOT_FOUND', $this->langs->transnoentitiesnoconv('ErrorRecordNotFound'), 'lineId');
 		}
 
-		$desc = array_key_exists('desc', $params) ? (string) $params['desc'] : (isset($current->desc) ? (string) $current->desc : (string) $current->description);
-		$pu = array_key_exists('subprice', $params) ? (float) $params['subprice'] : (float) $current->subprice;
+		$desc = array_key_exists('desc', $params) ? (string) $params['desc'] : (isset($current->desc) ? (string) $current->desc : (isset($current->description) ? (string) $current->description : ''));
+		$pu = array_key_exists('subprice', $params) ? (float) $params['subprice'] : (isset($current->subprice) ? (float) $current->subprice : 0.0);
 		$qty = array_key_exists('qty', $params) ? (float) $params['qty'] : (float) $current->qty;
-		$tva = array_key_exists('tva_tx', $params) ? (float) $params['tva_tx'] : (float) $current->tva_tx;
-		$remise = array_key_exists('remise_percent', $params) ? (float) $params['remise_percent'] : (float) $current->remise_percent;
+		$tva = array_key_exists('tva_tx', $params) ? (float) $params['tva_tx'] : (isset($current->tva_tx) ? (float) $current->tva_tx : 0.0);
+		$remise = array_key_exists('remise_percent', $params) ? (float) $params['remise_percent'] : (isset($current->remise_percent) ? (float) $current->remise_percent : 0.0);
 		$type = array_key_exists('product_type', $params) ? (int) $params['product_type'] : (isset($current->product_type) ? (int) $current->product_type : 0);
 		$label = array_key_exists('label', $params) ? (string) $params['label'] : (isset($current->label) ? (string) $current->label : '');
+		$fkProduct = array_key_exists('fk_product', $params) ? (int) $params['fk_product'] : (isset($current->fk_product) ? (int) $current->fk_product : 0);
 
 		$element = $descriptor['element'];
 		$result = 0;
@@ -265,6 +359,16 @@ class DoliNovaLineService
 			$result = $object->updateline($lineId, $desc, $pu, $qty, $remise, $tva, 0, 0, 'HT', 0, '', '', $type, 0, 0, null, 0, $label);
 		} elseif ($element === 'facture') {
 			$result = $object->updateline($lineId, $desc, $pu, $qty, $remise, '', '', $tva, 0, 0, 'HT', 0, $type, 0, 0, null, 0, $label);
+		} elseif ($element === 'order_supplier') {
+			$result = $object->updateline($lineId, $desc, $pu, $qty, $remise, $tva, 0, 0, 'HT', 0, $type);
+		} elseif ($element === 'invoice_supplier') {
+			$result = $object->updateline($lineId, $desc, $pu, $tva, 0, 0, $qty, $fkProduct, 'HT', 0, $type, $remise);
+		} elseif ($element === 'shipping') {
+			$elementType = isset($current->fk_element_type) ? (string) $current->fk_element_type : (isset($current->element_type) ? (string) $current->element_type : 'product');
+			$fkUnit = isset($current->fk_unit) ? $current->fk_unit : null;
+			$fkParent = isset($current->fk_parent) ? (int) $current->fk_parent : 0;
+			$rang = isset($current->rang) ? (int) $current->rang : 0;
+			$result = $object->updatelinefree($lineId, $qty, $elementType, $fkProduct, $fkUnit, $rang, $desc, $fkParent, 0);
 		} else {
 			throw new DoliNovaException('BAD_REQUEST', $this->langs->transnoentitiesnoconv('DoliNovaErrBadRequest'), 'element');
 		}
@@ -302,6 +406,12 @@ class DoliNovaLineService
 			$result = $object->deleteLine($this->user, $lineId);
 		} elseif ($element === 'facture') {
 			$result = $object->deleteLine($lineId);
+		} elseif ($element === 'order_supplier') {
+			$result = $object->deleteLine($lineId);
+		} elseif ($element === 'invoice_supplier') {
+			$result = $object->deleteLine($lineId);
+		} elseif ($element === 'shipping') {
+			$result = $object->deleteLine($this->user, $lineId);
 		} else {
 			throw new DoliNovaException('BAD_REQUEST', $this->langs->transnoentitiesnoconv('DoliNovaErrBadRequest'), 'element');
 		}

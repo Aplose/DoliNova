@@ -1,10 +1,73 @@
-.dn-section {
-  margin-bottom: 8px;
+.dn-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.dn-form-block {
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: 16px;
+  background: var(--mat-sys-surface-container-lowest);
+  overflow: hidden;
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--mat-sys-shadow) 8%, transparent);
+}
+
+.dn-form-block-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--mat-sys-outline-variant);
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--mat-sys-primary) 12%, transparent),
+    color-mix(in srgb, var(--mat-sys-tertiary) 6%, transparent)
+  );
+  border-left: 4px solid var(--mat-sys-primary);
 
   h3 {
+    margin: 0;
     font: var(--mat-sys-title-medium);
-    margin: 8px 0 12px;
-    color: var(--mat-sys-primary);
+    color: var(--mat-sys-on-surface);
+  }
+}
+
+.dn-form-block-icon {
+  color: var(--mat-sys-primary);
+  font-variation-settings: 'FILL' 1;
+}
+
+.dn-form-block[data-section='address'] .dn-form-block-head {
+  border-left-color: #2a9d8f;
+  .dn-form-block-icon {
+    color: #2a9d8f;
+  }
+}
+.dn-form-block[data-section='contact'] .dn-form-block-head {
+  border-left-color: #e76f51;
+  .dn-form-block-icon {
+    color: #e76f51;
+  }
+}
+.dn-form-block[data-section='legal'] .dn-form-block-head {
+  border-left-color: #264653;
+  .dn-form-block-icon {
+    color: #264653;
+  }
+}
+.dn-form-block[data-section='commercial'],
+.dn-form-block[data-section='price'] {
+  .dn-form-block-head {
+    border-left-color: #f4a261;
+    .dn-form-block-icon {
+      color: #f4a261;
+    }
+  }
+}
+.dn-form-block[data-section='notes'] .dn-form-block-head {
+  border-left-color: #457b9d;
+  .dn-form-block-icon {
+    color: #457b9d;
   }
 }
 
@@ -12,10 +75,14 @@
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
   column-gap: 16px;
+  row-gap: 4px;
+  padding: 12px 16px 8px;
   align-items: start;
 
   mat-form-field,
-  dn-link-autocomplete {
+  dn-link-autocomplete,
+  dn-link-multiselect,
+  dn-html-editor {
     width: 100%;
   }
 
@@ -36,6 +103,7 @@
   bottom: 0;
   padding: 12px 0;
   background: var(--mat-sys-surface);
+  z-index: 1;
 }
 
 @media (max-width: 599.98px) {

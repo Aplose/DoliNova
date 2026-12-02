@@ -227,6 +227,7 @@ class DoliNovaAngularLoader
 		if (!in_array($themeDefault, array('nova', 'nuit', 'contraste'), true)) {
 			$themeDefault = 'nova';
 		}
+		$entityId = isset($conf->entity) ? (int) $conf->entity : 1;
 		$cfg = array(
 			'mode' => $this->mode,
 			'contractVersion' => DOLINOVA_CONTRACT_VERSION,
@@ -238,15 +239,19 @@ class DoliNovaAngularLoader
 			'loginUrl' => $this->rootRelative(defined('DOL_URL_ROOT') ? DOL_URL_ROOT : '').'/',
 			'logoutUrl' => $this->rootRelative(defined('DOL_URL_ROOT') ? DOL_URL_ROOT : '').'/user/logout.php',
 			'lang' => (is_object($langs) && !empty($langs->defaultlang)) ? (string) $langs->defaultlang : 'en_US',
+			// Fixed at page load (N2): never take entity from a later whoami for writes / outbox.
+			'entity' => $entityId,
 			'brand' => array(
 				'title' => $appTitle,
 				'primaryColor' => $primary,
 				'themeDefault' => $themeDefault,
 			),
 		);
-		// Local database scope: a replica never mixes two Dolibarr users (session mode only; a device is paired later)
-		if ($this->mode === 'session' && !empty($user->id)) {
-			$cfg['scope'] = 'u'.((int) $user->id).'e'.((int) $conf->entity);
+		// Local database scope: never mix users or entities in one Dexie DB.
+		if (!empty($user->id)) {
+			$cfg['scope'] = 'u'.((int) $user->id).'e'.$entityId;
+		} elseif ($this->mode === 'device') {
+			$cfg['scope'] = 'e'.$entityId;
 		}
 		return $cfg;
 	}

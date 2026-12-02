@@ -39,6 +39,7 @@ class DoliNovaGenericObjectHandler extends DoliNovaObjectHandler
 		}
 		$this->applySocidAlias($object);
 		$this->ensureProvisionalRef($object);
+		$this->applyBankAccountDefaults($object, $values);
 		$this->applyExtras($object, $p['extras'], $p['defs']);
 
 		$result = $object->create($this->user);
@@ -196,6 +197,45 @@ class DoliNovaGenericObjectHandler extends DoliNovaObjectHandler
 			$object->update($object->id, $this->user);
 		} else {
 			$object->update($this->user);
+		}
+	}
+
+	/**
+	 * Account::create expects country + initial balance date even when they are absent from the
+	 * descriptor create field set (legacy Account::$fields quirks).
+	 *
+	 * @param CommonObject         $object Object
+	 * @param array<string,mixed>  $values Client values
+	 * @return void
+	 */
+	protected function applyBankAccountDefaults($object, array $values)
+	{
+		if (($this->descriptor['element'] ?? '') !== 'bank_account') {
+			return;
+		}
+		if (empty($object->date_solde)) {
+			$object->date_solde = !empty($values['date_solde']) ? $values['date_solde'] : dol_now();
+			if (is_string($object->date_solde) && !is_numeric($object->date_solde)) {
+				$object->date_solde = dol_stringtotime($object->date_solde);
+			}
+		}
+		if (empty($object->courant) && $object->courant !== '0' && $object->courant !== 0) {
+			$object->courant = isset($values['courant']) ? (int) $values['courant'] : 1;
+		}
+		$countryId = 0;
+		if (!empty($values['fk_pays'])) {
+			$countryId = (int) $values['fk_pays'];
+		} elseif (!empty($values['country_id'])) {
+			$countryId = (int) $values['country_id'];
+		} elseif (!empty($GLOBALS['mysoc']->country_id)) {
+			$countryId = (int) $GLOBALS['mysoc']->country_id;
+		}
+		if ($countryId > 0) {
+			$object->fk_pays = $countryId;
+			$object->country_id = $countryId;
+		}
+		if (empty($object->currency_code)) {
+			$object->currency_code = !empty($GLOBALS['conf']->currency) ? $GLOBALS['conf']->currency : 'EUR';
 		}
 	}
 

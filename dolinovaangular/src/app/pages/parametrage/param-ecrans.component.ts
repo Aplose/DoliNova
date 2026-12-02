@@ -8,6 +8,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { MatTableModule } from '@angular/material/table';
+import { MatTooltipModule } from '@angular/material/tooltip';
 import { AdminAjaxService } from '../../core/admin-ajax.service';
 import { MetaService } from '../../core/meta.service';
 import { I18nService, TranslatePipe } from '../../i18n/i18n.service';
@@ -51,6 +52,7 @@ const CONTEXTS = ['list', 'card', 'create', 'edit', 'mobile-list', 'mobile-card'
     MatSelectModule,
     MatSnackBarModule,
     MatTableModule,
+    MatTooltipModule,
     TranslatePipe,
   ],
   template: `
@@ -82,21 +84,35 @@ const CONTEXTS = ['list', 'card', 'create', 'edit', 'mobile-list', 'mobile-card'
           <ng-container matColumnDef="used">
             <th mat-header-cell *matHeaderCellDef>{{ 'param.ecrans.used' | t }}</th>
             <td mat-cell *matCellDef="let r">
-              <mat-checkbox [(ngModel)]="r.ov.used" [disabled]="r.baseRequired"></mat-checkbox>
+              <mat-checkbox
+                [(ngModel)]="r.ov.used"
+                [disabled]="r.baseRequired"
+                [matTooltip]="r.baseRequired ? ('param.ecrans.requiredLocked' | t) : ''"
+              ></mat-checkbox>
             </td>
           </ng-container>
           @for (ctx of contexts; track ctx) {
             <ng-container [matColumnDef]="'ctx_' + ctx">
               <th mat-header-cell *matHeaderCellDef>{{ ('param.ecrans.ctx.' + ctx) | t }}</th>
               <td mat-cell *matCellDef="let r">
-                <mat-checkbox [(ngModel)]="r.ov.contexts[ctx]" [disabled]="!r.ov.used"></mat-checkbox>
+                <mat-checkbox
+                  [(ngModel)]="r.ov.contexts[ctx]"
+                  [disabled]="!r.ov.used || (r.baseRequired && (ctx === 'create' || ctx === 'edit'))"
+                  [matTooltip]="
+                    r.baseRequired && (ctx === 'create' || ctx === 'edit') ? ('param.ecrans.requiredLocked' | t) : ''
+                  "
+                ></mat-checkbox>
               </td>
             </ng-container>
           }
           <ng-container matColumnDef="required">
             <th mat-header-cell *matHeaderCellDef>{{ 'param.ecrans.required' | t }}</th>
             <td mat-cell *matCellDef="let r">
-              <mat-checkbox [(ngModel)]="r.ov.required" [disabled]="r.baseRequired || !r.ov.used"></mat-checkbox>
+              <mat-checkbox
+                [(ngModel)]="r.ov.required"
+                [disabled]="r.baseRequired || !r.ov.used"
+                [matTooltip]="r.baseRequired ? ('param.ecrans.requiredLocked' | t) : ''"
+              ></mat-checkbox>
             </td>
           </ng-container>
           <ng-container matColumnDef="readonly">
@@ -232,15 +248,21 @@ export class ParamEcransComponent implements OnInit {
               f.contexts?.['card'] ??
               false,
           };
+          const baseRequired = !!f.required;
+          if (baseRequired) {
+            // Mandatory Dolibarr/descriptor fields cannot be hidden from write forms.
+            contexts.create = true;
+            contexts.edit = true;
+          }
           return {
             key: f.key,
             label: f.label,
             source: f.source,
-            baseRequired: !!f.required,
+            baseRequired,
             noteditable: !!f.noteditable,
             ov: {
-              used: ovRaw.used !== undefined ? !!ovRaw.used : true,
-              required: ovRaw.required !== undefined ? !!ovRaw.required || !!f.required : !!f.required,
+              used: baseRequired ? true : ovRaw.used !== undefined ? !!ovRaw.used : true,
+              required: baseRequired ? true : ovRaw.required !== undefined ? !!ovRaw.required : !!f.required,
               readonly: ovRaw.readonly !== undefined ? !!ovRaw.readonly : !!f.readonly,
               position: ovRaw.position !== undefined ? Number(ovRaw.position) : f.position,
               section: ovRaw.section || f.section || 'main',
@@ -261,13 +283,18 @@ export class ParamEcransComponent implements OnInit {
     try {
       const fields: Record<string, FieldOverride> = {};
       for (const r of this.rows()) {
+        const contexts = { ...r.ov.contexts };
+        if (r.baseRequired) {
+          contexts.create = true;
+          contexts.edit = true;
+        }
         fields[r.key] = {
           used: r.baseRequired ? true : r.ov.used,
           required: r.baseRequired ? true : r.ov.required,
           readonly: r.noteditable ? true : r.ov.readonly,
           position: Number(r.ov.position) || 0,
           section: r.ov.section,
-          contexts: { ...r.ov.contexts },
+          contexts,
         };
       }
       await this.ajax.post('parametrage', 'save-fields-layout', {

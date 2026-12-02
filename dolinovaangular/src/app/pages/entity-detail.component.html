@@ -1,5 +1,5 @@
 <div class="dn-head">
-  <a mat-icon-button [routerLink]="['/', element]" [attr.aria-label]="'common.back' | t">
+  <a mat-icon-button [routerLink]="['/', element()]" [attr.aria-label]="'common.back' | t">
     <mat-icon>arrow_back</mat-icon>
   </a>
   <div class="dn-titles">
@@ -13,7 +13,7 @@
       </div>
     }
   </div>
-  @if (!isNew && !editing() && record()) {
+  @if (!isNew() && !editing() && record()) {
     <div class="dn-head-actions">
       @if (canWrite() && !record()!.pendingDelete) {
         <button mat-stroked-button type="button" (click)="startEdit()">
@@ -29,9 +29,9 @@
   }
 </div>
 
-@if (!isNew && record() === undefined) {
+@if (!isNew() && record() === undefined) {
   <mat-progress-bar mode="indeterminate" />
-} @else if (!isNew && record() === null) {
+} @else if (!isNew() && record() === null) {
   <p class="dn-empty">{{ 'obj.notFound' | t }}</p>
 } @else {
   @for (p of problems(); track p.opId) {
@@ -43,38 +43,39 @@
   }
 
   @if (editing() && formSchema(); as schema) {
-    <mat-card appearance="outlined">
-      <mat-card-content>
-        <dn-entity-form
-          [schema]="schema"
-          [values]="formValues()"
-          [serverErrors]="serverErrors()"
-          [busy]="busy()"
-          (submitted)="save($event)"
-          (cancelled)="cancel()"
-        />
-      </mat-card-content>
-    </mat-card>
-  } @else if (!isNew) {
-    <mat-card appearance="outlined">
-      <mat-card-content>
-        @for (s of viewSections(); track s.key) {
-          <section class="dn-section">
-            @if (s.label) {
-              <h3>{{ s.label }}</h3>
+    <dn-entity-form
+      [schema]="schema"
+      [values]="formValues()"
+      [serverErrors]="serverErrors()"
+      [busy]="busy()"
+      (submitted)="save($event)"
+      (cancelled)="cancel()"
+    />
+  } @else if (!isNew()) {
+    <div class="dn-view-blocks">
+      @for (s of viewSections(); track s.key) {
+        <section class="dn-form-block" [attr.data-section]="s.key">
+          <header class="dn-form-block-head">
+            <mat-icon class="dn-form-block-icon">{{ s.icon }}</mat-icon>
+            <h3>{{ s.label || s.key }}</h3>
+          </header>
+          <dl class="dn-dl">
+            @for (r of s.rows; track r.label) {
+              <div class="dn-dl-row" [class.dn-wide]="r.wide">
+                <dt>{{ r.label }}</dt>
+                <dd>
+                  @if (r.html && r.value) {
+                    <div class="dn-html-view" [innerHTML]="safeHtml(r.value)"></div>
+                  } @else {
+                    {{ r.value || ('common.none' | t) }}
+                  }
+                </dd>
+              </div>
             }
-            <dl class="dn-dl">
-              @for (r of s.rows; track r.label) {
-                <div class="dn-dl-row" [class.dn-wide]="r.wide">
-                  <dt>{{ r.label }}</dt>
-                  <dd>{{ r.value || ('common.none' | t) }}</dd>
-                </div>
-              }
-            </dl>
-          </section>
-        }
-      </mat-card-content>
-    </mat-card>
+          </dl>
+        </section>
+      }
+    </div>
 
     @if (showRelatedContacts() && id(); as socId) {
       <dn-related-contacts [socId]="socId" />

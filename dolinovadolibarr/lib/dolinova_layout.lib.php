@@ -55,6 +55,31 @@ function dolinova_layout_get($db, $element, $entity = 0)
 }
 
 /**
+ * Map of field keys that are mandatory on the Dolibarr / descriptor side (cannot be unused).
+ *
+ * @param DoliDB    $db
+ * @param User      $user
+ * @param Translate $langs
+ * @param string    $element
+ * @return array<string,true>
+ */
+function dolinova_layout_required_keys($db, $user, $langs, $element)
+{
+	dol_include_once('/dolinova/class/descriptormanager.class.php');
+	$manager = new DoliNovaDescriptorManager($db, $user, $langs);
+	$catalog = $manager->buildFieldsCatalog($element);
+	$keys = array();
+	if ($catalog && !empty($catalog['fields']) && is_array($catalog['fields'])) {
+		foreach ($catalog['fields'] as $field) {
+			if (!empty($field['required']) && !empty($field['key'])) {
+				$keys[(string) $field['key']] = true;
+			}
+		}
+	}
+	return $keys;
+}
+
+/**
  * Save entity-scoped layout for an element.
  *
  * @param DoliDB $db
@@ -66,7 +91,7 @@ function dolinova_layout_get($db, $element, $entity = 0)
  */
 function dolinova_layout_save($db, $element, array $content, $user, $entity = 0)
 {
-	global $conf;
+	global $conf, $langs;
 	$entity = $entity > 0 ? (int) $entity : (int) $conf->entity;
 	$element = preg_replace('/[^a-z0-9_]/', '', strtolower((string) $element));
 	if ($element === '') {
@@ -75,6 +100,7 @@ function dolinova_layout_save($db, $element, array $content, $user, $entity = 0)
 	if (!isset($content['fields']) || !is_array($content['fields'])) {
 		$content = array('fields' => array());
 	}
+	$mandatory = dolinova_layout_required_keys($db, $user, $langs, $element);
 	// Sanitize field overrides
 	$clean = array('fields' => array());
 	foreach ($content['fields'] as $key => $ov) {
@@ -82,12 +108,15 @@ function dolinova_layout_save($db, $element, array $content, $user, $entity = 0)
 		if ($key === '' || !is_array($ov)) {
 			continue;
 		}
+		$isMandatory = !empty($mandatory[$key]);
 		$entry = array();
-		if (array_key_exists('used', $ov)) {
-			$entry['used'] = !empty($ov['used']);
+		if (array_key_exists('used', $ov) || $isMandatory) {
+			// Mandatory Dolibarr fields can never be switched off.
+			$entry['used'] = $isMandatory ? true : !empty($ov['used']);
 		}
-		if (array_key_exists('required', $ov)) {
-			$entry['required'] = !empty($ov['required']);
+		if (array_key_exists('required', $ov) || $isMandatory) {
+			// Can only harden — never soften a server-side required.
+			$entry['required'] = $isMandatory ? true : !empty($ov['required']);
 		}
 		if (array_key_exists('readonly', $ov)) {
 			$entry['readonly'] = !empty($ov['readonly']);
@@ -105,9 +134,16 @@ function dolinova_layout_save($db, $element, array $content, $user, $entity = 0)
 					$contexts[$ctx] = !empty($ov['contexts'][$ctx]);
 				}
 			}
+			if ($isMandatory) {
+				// Keep create/edit so the field cannot be hidden from write forms.
+				$contexts['create'] = true;
+				$contexts['edit'] = true;
+			}
 			if ($contexts) {
 				$entry['contexts'] = $contexts;
 			}
+		} elseif ($isMandatory) {
+			$entry['contexts'] = array('create' => true, 'edit' => true);
 		}
 		if ($entry) {
 			$clean['fields'][$key] = $entry;
@@ -193,6 +229,14 @@ function dolinova_layout_apply(array $defs, array $content, $context = null)
 					} elseif (in_array($ctx, array('list', 'card', 'create', 'edit'), true)
 						&& in_array($ctx, isset($def['contexts']) ? $def['contexts'] : array(), true)) {
 						$contexts[] = $ctx;
+					}
+				}
+				// Mandatory fields must stay on create/edit even if the layout tried to clear them.
+				if ($baseRequired) {
+					foreach (array('create', 'edit') as $must) {
+						if (!in_array($must, $contexts, true)) {
+							$contexts[] = $must;
+						}
 					}
 				}
 				$def['contexts'] = $contexts;

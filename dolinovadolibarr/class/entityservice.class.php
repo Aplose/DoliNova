@@ -125,8 +125,8 @@ class DoliNovaEntityService
 	}
 
 	/**
-	 * Ensure entity 1 exists in llx_dolinova_entity (no DDL, no label rewrite on read path).
-	 * Safe to call from whoami.
+	 * Ensure entity 1 exists in llx_dolinova_entity (INSERT only, no DDL).
+	 * Prefer calling from module init()/update — not on every whoami (N4).
 	 *
 	 * @return void
 	 */
@@ -135,7 +135,6 @@ class DoliNovaEntityService
 		if ($this->usesMultiCompany()) {
 			return;
 		}
-		$this->migrateLegacyEntityTable();
 		if (!$this->tableExists(self::TABLE)) {
 			return; // SQL install / update not applied yet
 		}
@@ -152,7 +151,8 @@ class DoliNovaEntityService
 	}
 
 	/**
-	 * One-shot migration from accidental llx_entity (DoliNova-shaped) → llx_dolinova_entity.
+	 * Copy rows from a DoliNova-shaped llx_entity into llx_dolinova_entity (idempotent).
+	 * Never drops llx_entity (may belong to MultiCompany when the module is installed but inactive) — N3.
 	 *
 	 * @return void
 	 */
@@ -172,11 +172,11 @@ class DoliNovaEntityService
 		$sql .= " FROM ".$this->db->prefix()."entity as e";
 		$sql .= " WHERE NOT EXISTS (SELECT 1 FROM ".$this->db->prefix().self::TABLE." d WHERE d.rowid = e.rowid)";
 		$this->db->query($sql);
-		$this->db->DDLDropTable($this->db->prefix().'entity');
+		// Intentionally no DDLDropTable('entity') — admin removes leftover via check-module warning.
 	}
 
 	/**
-	 * @return bool True if llx_entity looks like DoliNova's old schema (has active, no MC visible).
+	 * @return bool True if llx_entity looks like DoliNova's old schema (exact column set).
 	 */
 	protected function isDoliNovaLegacyEntityTable()
 	{
@@ -184,10 +184,22 @@ class DoliNovaEntityService
 		if (empty($cols)) {
 			return false;
 		}
-		$hasActive = in_array('active', $cols, true);
-		$hasVisible = in_array('visible', $cols, true); // MultiCompany-ish
-		$hasOptions = in_array('options', $cols, true);
-		return $hasActive && $hasOptions && !$hasVisible;
+		sort($cols);
+		$expected = array('active', 'datec', 'description', 'label', 'options', 'rowid', 'tms');
+		return $cols === $expected;
+	}
+
+	/**
+	 * Leftover llx_entity while MultiCompany is off — warn in check-module (N3).
+	 *
+	 * @return bool
+	 */
+	public function hasLeftoverEntityTable()
+	{
+		if ($this->usesMultiCompany()) {
+			return false;
+		}
+		return $this->tableExists('entity');
 	}
 
 	/**
@@ -219,7 +231,7 @@ class DoliNovaEntityService
 			return $out;
 		}
 
-		$this->ensureMainEntityRow();
+		// Read-only: no migrate / seed here (N4) — done in modDoliNova::init().
 		if (!$this->tableExists(self::TABLE)) {
 			return array(array(
 				'id' => (int) $conf->entity,

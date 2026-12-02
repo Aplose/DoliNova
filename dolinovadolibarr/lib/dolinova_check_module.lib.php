@@ -51,6 +51,24 @@ function dolinova_check_module_run($db)
 	$app = is_file(DOL_DOCUMENT_ROOT.'/custom/dolinova/app/browser/index.html');
 	$checks[] = array('id' => 'app:browser', 'label' => 'Angular build', 'ok' => $app, 'severity' => $app ? 'ok' : 'warn', 'message' => $app ? 'present' : 'run ng build');
 
+	// N3: leftover llx_entity when MultiCompany is off — never auto-dropped; admin decides.
+	if (!isModEnabled('multicompany')) {
+		$legacyEntity = false;
+		if (method_exists($db, 'DDLDescTable')) {
+			$resEnt = $db->DDLDescTable($prefix.'entity');
+			$legacyEntity = $resEnt && $db->num_rows($resEnt) > 0;
+		}
+		if ($legacyEntity) {
+			$checks[] = array(
+				'id' => 'table:entity_leftover',
+				'label' => $prefix.'entity',
+				'ok' => false,
+				'severity' => 'warn',
+				'message' => 'leftover — may be old DoliNova or inactive MultiCompany; drop manually only if unused',
+			);
+		}
+	}
+
 	return array(
 		'success' => true,
 		'ok' => $ok,

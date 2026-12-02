@@ -2,6 +2,30 @@
 
 ## [Unreleased]
 
+## [1.4.12] - 2026-12-02
+- fix(écrans): champs obligatoires Dolibarr non masquables (UI + save serveur + apply create/edit)
+
+## [1.4.11] - 2026-12-02
+- feat(ui): titre d’écran partout — barre d’outils + `document.title` au format `DoliNova — Shipping`
+
+## [1.4.10] - 2026-12-02
+- fix(lines): `line.add/update/delete/list` pour shipping (addlinefree), commandes/factures fournisseurs
+- fix(serialize): ignore les colonnes fantômes de `$fields` absentes de la table (ex. `accountancy_journal`)
+- fix(dicts): options TVA (`c_tva.note`), `type_code` ticket → `c_ticket_type`
+- test: `ObjectCrudSmokeTest` CRUD + lignes sur tous les éléments gérés
+
+## [1.4.9] - 2026-12-02
+- feat(admin): seed / purge données de démo (tous objets gérés) depuis Paramétrage → Général
+
+## [1.4.8] - 2026-12-02
+- feat(forms): FK/dicts en select ou autocomplete (`meta.dict`), multi-select catégories/commerciaux, éditeur TipTap pour champs html, formulaires organisés par blocs avec icônes
+
+## [1.4.7] - 2026-12-02
+- fix(nav): listes/détails réagissent au changement de `:element` (tiers → produits/contacts ne restaient plus bloqués)
+
+## [1.4.6] - 2026-12-02
+- fix(multi-entity): N1–N5 — entity stamp on outbox/`sync.push`, boot entity (not whoami), no DROP `llx_entity`, migrate/seed in `init()`, CLI no longer exempt from `ENTITY_MISMATCH`
+
 ## [1.4.5] - 2026-12-01
 - feat(Lot 7): guides utilisateur / administrateur (FR+EN), site VitePress (`docs/`), fiche Dolistore, zip `module_dolinova-*.zip`, écran Nouveautés
 

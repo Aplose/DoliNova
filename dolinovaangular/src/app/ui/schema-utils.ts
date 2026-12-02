@@ -3,17 +3,76 @@ import { Schema, SchemaField, SchemaSection } from '../core/models';
 export interface SectionGroup {
   key: string;
   label: string;
+  icon: string;
   fields: SchemaField[];
 }
 
+const SECTION_ICONS: Record<string, string> = {
+  main: 'badge',
+  address: 'place',
+  contact: 'call',
+  legal: 'gavel',
+  commercial: 'handshake',
+  tiers: 'groups',
+  price: 'sell',
+  notes: 'notes',
+  extrafields: 'playlist_add',
+};
+
+export function sectionIcon(s: SchemaSection | SectionGroup | { key: string; icon?: string }): string {
+  return s.icon || SECTION_ICONS[s.key] || 'tune';
+}
+
+export function fieldIcon(f: SchemaField): string | null {
+  if (f.icon) {
+    return f.icon;
+  }
+  switch (widgetOf(f)) {
+    case 'phone':
+      return 'call';
+    case 'email':
+      return 'mail';
+    case 'url':
+      return 'link';
+    case 'autocomplete':
+    case 'multiselect':
+      return 'search';
+    case 'html':
+      return 'notes';
+    case 'date':
+    case 'datetime':
+      return 'event';
+    default:
+      return null;
+  }
+}
+
 export function widgetOf(f: SchemaField): string {
-  if (f.widget) {
-    return f.widget;
+  const w = f.widget;
+  // Options present → always a select (status / radio included), unless multi-link.
+  if (f.multiple && (f.linkElement || w === 'autocomplete' || f.type === 'link')) {
+    return 'multiselect';
+  }
+  if (f.multiple && (w === 'select' || f.type === 'select' || (f.options?.length ?? 0) > 0)) {
+    return 'select'; // mat-select multiple
+  }
+  if (w === 'status' && (f.options?.length ?? 0) > 0) {
+    return 'select';
+  }
+  if (w === 'html' || f.type === 'html') {
+    return 'html';
+  }
+  if (w) {
+    return w;
+  }
+  if ((f.options?.length ?? 0) > 0) {
+    return 'select';
   }
   switch (f.type) {
     case 'text':
-    case 'html':
       return 'textarea';
+    case 'html':
+      return 'html';
     case 'select':
       return 'select';
     case 'boolean':
@@ -36,7 +95,7 @@ export function groupFields(schema: Schema, includeHidden = false): SectionGroup
   const sections = new Map<string, SectionGroup>();
   const ordered = [...(schema.sections ?? [])].sort((a: SchemaSection, b: SchemaSection) => (a.position ?? 0) - (b.position ?? 0));
   for (const s of ordered) {
-    sections.set(s.key, { key: s.key, label: s.label, fields: [] });
+    sections.set(s.key, { key: s.key, label: s.label, icon: sectionIcon(s), fields: [] });
   }
   const fields = [...schema.fields]
     .filter((f) => includeHidden || f.visible !== false)
@@ -44,7 +103,7 @@ export function groupFields(schema: Schema, includeHidden = false): SectionGroup
   for (const f of fields) {
     const key = f.section && sections.has(f.section) ? f.section : (sections.keys().next().value ?? 'main');
     if (!sections.has(key)) {
-      sections.set(key, { key, label: '', fields: [] });
+      sections.set(key, { key, label: '', icon: SECTION_ICONS[key] || 'tune', fields: [] });
     }
     sections.get(key)!.fields.push(f);
   }

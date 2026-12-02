@@ -103,6 +103,36 @@
   z-index: 10;
   gap: 4px;
 
+  .dn-title {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.35rem;
+    min-width: 0;
+    max-width: min(52vw, 28rem);
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font: var(--mat-sys-title-medium);
+  }
+
+  .dn-title-brand {
+    font-weight: 600;
+    flex: 0 0 auto;
+  }
+
+  .dn-title-sep {
+    opacity: 0.65;
+    flex: 0 0 auto;
+  }
+
+  .dn-title-context {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-weight: 500;
+    opacity: 0.95;
+  }
+
   .dn-spacer {
     flex: 1 1 auto;
   }

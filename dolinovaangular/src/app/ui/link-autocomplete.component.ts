@@ -2,22 +2,26 @@ import { ChangeDetectionStrategy, Component, OnInit, inject, input, signal } fro
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { MatAutocompleteModule } from '@angular/material/autocomplete';
 import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { LinkOptionsService } from '../core/link-options.service';
 import { SchemaField, SchemaOption } from '../core/models';
 import { TranslatePipe } from '../i18n/i18n.service';
+import { fieldIcon } from './schema-utils';
 
 /**
- * `autocomplete` widget (e.g. country). The bound control holds the **value** (id); the visible
- * text is local to this component. Options come from `field.options` or the link element dictionary.
+ * Single-value autocomplete (FK / dictionary). Control holds the **value** (id).
  */
 @Component({
   selector: 'dn-link-autocomplete',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, MatAutocompleteModule, MatFormFieldModule, MatInputModule, TranslatePipe],
+  imports: [ReactiveFormsModule, MatAutocompleteModule, MatFormFieldModule, MatInputModule, MatIconModule, TranslatePipe],
   template: `
     <mat-form-field appearance="outline" class="full">
       <mat-label>{{ field().label }}</mat-label>
+      @if (icon(); as ic) {
+        <mat-icon matPrefix>{{ ic }}</mat-icon>
+      }
       <input
         matInput
         type="text"
@@ -53,6 +57,7 @@ export class LinkAutocompleteComponent implements OnInit {
 
   readonly text = new FormControl<string>('', { nonNullable: true });
   readonly options = signal<SchemaOption[]>([]);
+  readonly icon = () => fieldIcon(this.field());
   private timer: ReturnType<typeof setTimeout> | null = null;
 
   async ngOnInit(): Promise<void> {
@@ -80,13 +85,11 @@ export class LinkAutocompleteComponent implements OnInit {
 
   async onBlur(): Promise<void> {
     this.control().markAsTouched();
-    // No dictionary available (offline, never cached): accept a raw numeric id.
     const typed = this.text.value.trim();
     if (/^\d+$/.test(typed) && !this.options().some((o) => o.label === typed)) {
       this.control().setValue(Number(typed));
       this.control().markAsDirty();
     }
-    // Free text that is not a selected option is discarded (keeps the stored id consistent).
     await this.syncText();
   }
 
@@ -101,7 +104,7 @@ export class LinkAutocompleteComponent implements OnInit {
     if (local) {
       return local.label;
     }
-    return f.linkElement ? this.links.label(f.linkElement, value) : String(value);
+    return f.linkElement ? this.links.label(f.linkElement, value, f.linkFilter) : String(value);
   }
 
   private async load(term: string): Promise<void> {
@@ -110,7 +113,7 @@ export class LinkAutocompleteComponent implements OnInit {
       const needle = term.toLowerCase();
       this.options.set(f.options.filter((o) => o.label.toLowerCase().includes(needle)).slice(0, 30));
     } else if (f.linkElement) {
-      this.options.set(await this.links.search(f.linkElement, term));
+      this.options.set(await this.links.search(f.linkElement, term, f.linkFilter));
     }
   }
 }

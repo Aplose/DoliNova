@@ -29,7 +29,7 @@ return array(
 	'fields' => array(
 		'ref' => array('visible' => 1, 'section' => 'main', 'readonly' => 1, 'contexts' => 'list,card'),
 		'fk_soc' => array('required' => 1, 'visible' => 1, 'section' => 'main', 'type' => 'integer:Societe:societe/class/societe.class.php', 'linkElement' => 'societe', 'widget' => 'autocomplete', 'property' => 'socid', 'label' => 'Supplier', 'contexts' => 'list,card,create,edit'),
-		'date' => array('required' => 1, 'visible' => 1, 'section' => 'main', 'widget' => 'date', 'property' => 'date', 'label' => 'Date', 'default' => '@today', 'contexts' => 'list,card,create,edit'),
+		'datef' => array('required' => 1, 'visible' => 1, 'section' => 'main', 'widget' => 'date', 'property' => 'date', 'label' => 'Date', 'default' => '@today', 'contexts' => 'list,card,create,edit'),
 		'ref_supplier' => array('visible' => 1, 'section' => 'main', 'contexts' => 'card,create,edit'),
 		'fk_statut' => array('visible' => 1, 'section' => 'main', 'widget' => 'status', 'readonly' => 1, 'label' => 'Status', 'contexts' => 'list,card'),
 		'total_ht' => array('visible' => 1, 'section' => 'amounts', 'readonly' => 1, 'contexts' => 'list,card', 'label' => 'AmountHT'),
@@ -37,6 +37,6 @@ return array(
 		'note_public' => array('visible' => 1, 'section' => 'notes', 'widget' => 'html', 'contexts' => 'card,create,edit'),
 		'note_private' => array('visible' => 1, 'section' => 'notes', 'widget' => 'html', 'contexts' => 'card,create,edit'),
 	),
-	'listDefaults' => array('columns' => array('ref', 'fk_soc', 'date', 'total_ht', 'fk_statut'), 'sort' => array('date', 'desc')),
+	'listDefaults' => array('columns' => array('ref', 'fk_soc', 'datef', 'total_ht', 'fk_statut'), 'sort' => array('datef', 'desc')),
 	'offline' => array('allowed' => true, 'defaultScope' => 'recent', 'dateField' => 'datec'),
 );

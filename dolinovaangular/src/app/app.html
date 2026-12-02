@@ -100,7 +100,13 @@
           <mat-icon>menu</mat-icon>
         </button>
       }
-      <span class="dn-title">{{ brandTitle() }}</span>
+      <span class="dn-title" [attr.title]="windowTitle()">
+        <span class="dn-title-brand">{{ brandTitle() }}</span>
+        @if (pageContext()) {
+          <span class="dn-title-sep" aria-hidden="true">—</span>
+          <span class="dn-title-context">{{ pageContext() }}</span>
+        }
+      </span>
       <span class="dn-spacer"></span>
       <button
         mat-icon-button

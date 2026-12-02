@@ -51,7 +51,7 @@ class modDoliNova extends DolibarrModules
 		$this->descriptionlong = 'DoliNovaDescription';
 		$this->editor_name = 'Aplose';
 		$this->editor_url = 'https://www.aplose.fr';
-		$this->version = '1.4.5';
+		$this->version = '1.4.12';
 		$this->const_name = 'MAIN_MODULE_'.strtoupper($this->name);
 		$this->picto = 'dolinova@dolinova';
 
@@ -249,11 +249,12 @@ class modDoliNova extends DolibarrModules
 
 		$result = $this->_init($sql, $options);
 		if ($result > 0 && !isModEnabled('multicompany')) {
-			// Seed entity 1 row (no DDL here — table comes from _load_tables).
+			// Seed + optional copy from legacy llx_entity (never DROP — N3/N4).
 			dol_include_once('/dolinova/class/entityservice.class.php');
 			global $user, $langs;
 			if (is_object($user) && is_object($langs)) {
 				$svc = new DoliNovaEntityService($this->db, $user, $langs);
+				$svc->migrateLegacyEntityTable();
 				$svc->ensureMainEntityRow();
 			}
 		}

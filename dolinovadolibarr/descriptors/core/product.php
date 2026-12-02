@@ -46,9 +46,9 @@ return array(
 	'hookContexts' => array('productcard', 'globalcard'),
 	'menu' => array('id' => 'products', 'route' => '/product', 'position' => 10, 'group' => 'sales'),
 	'sections' => array(
-		array('key' => 'main',  'label' => 'General',  'position' => 10),
-		array('key' => 'price', 'label' => 'SellingPrice', 'position' => 20),
-		array('key' => 'notes', 'label' => 'Notes', 'position' => 30),
+		array('key' => 'main',  'label' => 'General',  'position' => 10, 'icon' => 'badge'),
+		array('key' => 'price', 'label' => 'SellingPrice', 'position' => 20, 'icon' => 'sell'),
+		array('key' => 'notes', 'label' => 'Notes', 'position' => 30, 'icon' => 'notes'),
 	),
 	'fields' => array(
 		'ref'   => array('required' => 1, 'visible' => 1, 'section' => 'main', 'contexts' => 'list,card,create,edit'),
@@ -77,7 +77,7 @@ return array(
 			'contexts' => 'card,create,edit',
 			'label' => 'PriceBase',
 		),
-		'tva_tx' => array('visible' => 1, 'section' => 'price', 'widget' => 'number', 'default' => 20, 'contexts' => 'list,card,create,edit', 'label' => 'VAT'),
+		'tva_tx' => array('visible' => 1, 'section' => 'price', 'default' => 20, 'contexts' => 'list,card,create,edit', 'label' => 'VAT'),
 		'tosell' => array(
 			'visible' => 1,
 			'section' => 'main',

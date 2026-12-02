@@ -1,10 +1,10 @@
 <div class="dn-head">
-  <a mat-icon-button [routerLink]="['/', element]" [attr.aria-label]="'common.back' | t">
+  <a mat-icon-button [routerLink]="['/', element()]" [attr.aria-label]="'common.back' | t">
     <mat-icon>arrow_back</mat-icon>
   </a>
   <div class="dn-titles">
     <h1>{{ title() }}</h1>
-    @if (!isNew && header(); as h) {
+    @if (!isNew() && header(); as h) {
       <div class="dn-sub">
         <span>{{ h['fk_soc'] ? ('doc.thirdParty' | t) : '' }}</span>
         @if (!isDraft()) {
@@ -13,7 +13,7 @@
       </div>
     }
   </div>
-  @if (!isNew && !editingHeader()) {
+  @if (!isNew() && !editingHeader()) {
     <div class="dn-head-actions">
       @if (canWrite() && isDraft()) {
         <button mat-stroked-button type="button" (click)="startEditHeader()">
@@ -34,7 +34,7 @@
       <button mat-stroked-button type="button" [disabled]="busy()" (click)="sendMail()">
         <mat-icon>mail</mat-icon>{{ 'doc.sendMail' | t }}
       </button>
-      @if (element === 'facture' && canWrite() && !isDraft()) {
+      @if (element() === 'facture' && canWrite() && !isDraft()) {
         <button mat-stroked-button type="button" [disabled]="busy()" (click)="addPayment()">
           <mat-icon>payments</mat-icon>{{ 'doc.payment' | t }}
         </button>
@@ -59,7 +59,7 @@
         />
       </mat-card-content>
     </mat-card>
-  } @else if (!isNew && header(); as h) {
+  } @else if (!isNew() && header(); as h) {
     <mat-card appearance="outlined" class="dn-block">
       <mat-card-content>
         <dl class="dn-dl">
@@ -71,7 +71,7 @@
     </mat-card>
   }
 
-  @if (!isNew) {
+  @if (!isNew()) {
     <mat-card appearance="outlined" class="dn-block">
       <mat-card-header>
         <mat-card-title>{{ 'doc.lines' | t }}</mat-card-title>

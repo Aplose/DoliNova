@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
@@ -52,7 +53,15 @@ export class EntityListComponent {
   private readonly sync = inject(SyncService);
   private readonly i18n = inject(I18nService);
 
-  readonly element: string = (this.route.snapshot.data['element'] as string | undefined) ?? this.route.snapshot.paramMap.get('element') ?? '';
+  /** Reactive: same `:element` route reuses this component when switching tiers → products. */
+  private readonly params = toSignal(this.route.paramMap, { initialValue: this.route.snapshot.paramMap });
+  private readonly dataMap = toSignal(this.route.data, { initialValue: this.route.snapshot.data });
+  readonly element = computed(
+    () =>
+      (this.dataMap()?.['element'] as string | undefined) ??
+      this.params()?.get('element') ??
+      '',
+  );
 
   readonly search = signal('');
   readonly sortField = signal('ref');
@@ -64,8 +73,8 @@ export class EntityListComponent {
   readonly page = signal<ListPage>({ rows: [], total: 0, source: 'server' });
   readonly loading = signal(false);
 
-  readonly catalogObject = computed(() => this.meta.catalog()?.objects.find((o) => o.element === this.element));
-  readonly title = computed(() => this.catalogObject()?.label ?? this.element);
+  readonly catalogObject = computed(() => this.meta.catalog()?.objects.find((o) => o.element === this.element()));
+  readonly title = computed(() => this.catalogObject()?.label ?? this.element());
   readonly avatarIcon = computed(() => this.catalogObject()?.icon || 'folder');
 
   /** Fields usable for sort / secondary card lines. */
@@ -78,29 +87,50 @@ export class EntityListComponent {
   });
 
   readonly canCreate = computed(() => {
-    const r = this.gateway.whoamiData()?.rights?.[this.element];
+    const r = this.gateway.whoamiData()?.rights?.[this.element()];
     return r ? r['creer'] !== false : true;
   });
 
   private reqToken = 0;
   private searchTimer: ReturnType<typeof setTimeout> | null = null;
+  private schemaToken = 0;
 
   constructor() {
-    void this.meta.getSchema(this.element, 'list').then((s) => {
-      this.schema.set(s);
-      const defSort = s.object?.listDefaults?.sort;
-      const refField = s.object?.refField || 'ref';
-      if (defSort?.[0] && (this.sortField() === 'ref' || this.sortField() === refField)) {
-        this.sortField.set(defSort[0]);
-        if (defSort[1] === 'desc' || defSort[1] === 'asc') {
-          this.sortDir.set(defSort[1]);
-        }
-      } else if (this.sortField() === 'ref' && refField !== 'ref') {
-        this.sortField.set(refField);
+    // Reload schema whenever the element param changes (component instance is reused).
+    effect(() => {
+      const el = this.element();
+      if (!el) {
+        return;
       }
+      const token = ++this.schemaToken;
+      untracked(() => {
+        this.search.set('');
+        this.pageIndex.set(0);
+        this.sortField.set('ref');
+        this.sortDir.set('asc');
+        this.schema.set(null);
+        this.page.set({ rows: [], total: 0, source: 'server' });
+      });
+      void this.meta.getSchema(el, 'list').then((s) => {
+        if (token !== this.schemaToken || this.element() !== el) {
+          return;
+        }
+        this.schema.set(s);
+        const defSort = s.object?.listDefaults?.sort;
+        const refField = s.object?.refField || 'ref';
+        if (defSort?.[0]) {
+          this.sortField.set(defSort[0]);
+          if (defSort[1] === 'desc' || defSort[1] === 'asc') {
+            this.sortDir.set(defSort[1]);
+          }
+        } else if (refField !== 'ref') {
+          this.sortField.set(refField);
+        }
+      });
     });
 
     effect(() => {
+      const el = this.element();
       this.search();
       this.sortField();
       this.sortDir();
@@ -109,22 +139,25 @@ export class EntityListComponent {
       this.sync.dataVersion();
       this.connectivity.online();
       this.outbox.ops().length;
-      untracked(() => void this.load());
+      if (!el) {
+        return;
+      }
+      untracked(() => void this.load(el));
     });
   }
 
-  private async load(): Promise<void> {
+  private async load(element: string): Promise<void> {
     const token = ++this.reqToken;
     this.loading.set(true);
     try {
-      const res = await this.data.list(this.element, {
+      const res = await this.data.list(element, {
         page: this.pageIndex(),
         limit: this.pageSize(),
         search: this.search(),
         sortField: this.sortField(),
         sortDir: this.sortDir(),
       });
-      if (token === this.reqToken) {
+      if (token === this.reqToken && this.element() === element) {
         this.page.set(res);
       }
     } finally {
@@ -160,7 +193,7 @@ export class EntityListComponent {
   }
 
   open(row: ListRow): void {
-    void this.router.navigate(['/', this.element, row.id]);
+    void this.router.navigate(['/', this.element(), row.id]);
   }
 
   titleOf(row: ListRow): string {

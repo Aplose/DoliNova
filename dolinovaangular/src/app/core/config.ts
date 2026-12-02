@@ -22,6 +22,11 @@ export interface DoliNovaRuntimeConfig {
   swUrl?: string | false;
   /** Local database scope (e.g. `u3e1` = user 3, entity 1) so users never share a replica. */
   scope?: string;
+  /**
+   * Entity id fixed at page load by the PHP loader (`$conf->entity`).
+   * Must be used for gateway envelopes / outbox — never replace with a later whoami value (N2).
+   */
+  entity?: number;
   /** White-label / theme defaults from entity constants (non-secret). */
   brand?: {
     title?: string;

@@ -5,11 +5,45 @@ import { GatewayService, GatewayTransportError } from './gateway.service';
 import { ListResult, SchemaOption } from './models';
 import { APP_DB } from './tokens';
 
+/** linkElements served by meta.dict (dictionaries / special lists). */
+const DICT_LINKS = new Set([
+  'c_country',
+  'c_departements',
+  'c_typent',
+  'c_effectif',
+  'c_forme_juridique',
+  'c_stcomm',
+  'c_stcommcontact',
+  'c_civility',
+  'c_prospectlevel',
+  'c_prospectcontactlevel',
+  'c_paiement',
+  'c_payment_term',
+  'c_shipment_mode',
+  'c_barcode_type',
+  'c_incoterms',
+  'c_tva',
+  'c_input_reason',
+  'c_currencies',
+  'c_availability',
+  'c_type_contact',
+  'c_ticket_severity',
+  'c_ticket_category',
+  'c_holiday_types',
+  'adherent_type',
+  'categorie',
+  'user',
+  'bank_account',
+  'entrepot',
+  'societe',
+  'product',
+  'project',
+  'contact',
+]);
+
 /**
- * Options for `autocomplete` widgets (e.g. country, `linkElement = c_country`).
- * The contract of lot 0 has no dedicated action: the dictionary is read through `object.list`
- * on the link element (assumption documented in the README); labels are cached in Dexie so the
- * form still works offline.
+ * Options for `autocomplete` / `multiselect` widgets.
+ * Dictionaries go through `meta.dict`; business objects prefer `object.list` with dict fallback.
  */
 @Injectable({ providedIn: 'root' })
 export class LinkOptionsService {
@@ -19,26 +53,54 @@ export class LinkOptionsService {
 
   private readonly mem = new Map<string, Map<string, string>>();
 
-  async search(linkElement: string, term: string): Promise<SchemaOption[]> {
-    const cache = await this.cache(linkElement);
+  isDict(linkElement: string): boolean {
+    return DICT_LINKS.has(linkElement);
+  }
+
+  cacheKey(linkElement: string, linkFilter?: string | null): string {
+    return linkFilter ? `${linkElement}:${linkFilter}` : linkElement;
+  }
+
+  async search(linkElement: string, term: string, linkFilter?: string | null): Promise<SchemaOption[]> {
+    const key = this.cacheKey(linkElement, linkFilter);
+    const cache = await this.cache(key);
     if (this.connectivity.online()) {
       try {
-        const env = await this.gateway.call<ListResult>({
-          action: 'object.list',
-          element: linkElement,
-          params: { page: 0, limit: 20, search: term || undefined },
-        });
-        if (env.ok && env.data) {
-          const out: SchemaOption[] = [];
-          for (const it of env.data.items) {
-            const value = (it['rowid'] ?? it['id']) as number | string;
-            const person = [it['firstname'], it['lastname']].filter(Boolean).join(' ');
-            const label = String(it['label'] ?? it['nom'] ?? (person !== '' ? person : null) ?? it['code'] ?? value);
-            cache.set(String(value), label);
-            out.push({ value, label });
+        if (this.isDict(linkElement)) {
+          const env = await this.gateway.call<{ options: SchemaOption[] }>({
+            action: 'meta.dict',
+            params: {
+              dict: linkElement,
+              search: term || undefined,
+              limit: 30,
+              linkFilter: linkFilter || undefined,
+            },
+          });
+          if (env.ok && env.data?.options) {
+            for (const o of env.data.options) {
+              cache.set(String(o.value), o.label);
+            }
+            void this.persist(key, cache);
+            return env.data.options;
           }
-          void this.persist(linkElement, cache);
-          return out;
+        } else {
+          const env = await this.gateway.call<ListResult>({
+            action: 'object.list',
+            element: linkElement,
+            params: { page: 0, limit: 20, search: term || undefined },
+          });
+          if (env.ok && env.data) {
+            const out: SchemaOption[] = [];
+            for (const it of env.data.items) {
+              const value = (it['rowid'] ?? it['id']) as number | string;
+              const person = [it['firstname'], it['lastname']].filter(Boolean).join(' ');
+              const label = String(it['label'] ?? it['nom'] ?? (person !== '' ? person : null) ?? it['code'] ?? value);
+              cache.set(String(value), label);
+              out.push({ value, label });
+            }
+            void this.persist(key, cache);
+            return out;
+          }
         }
       } catch (e) {
         if (!(e instanceof GatewayTransportError)) {
@@ -54,25 +116,48 @@ export class LinkOptionsService {
   }
 
   /** Display label for a stored value (falls back to the raw value). */
-  async label(linkElement: string, value: unknown): Promise<string> {
+  async label(linkElement: string, value: unknown, linkFilter?: string | null): Promise<string> {
     if (value === null || value === undefined || value === '') {
       return '';
     }
-    const cache = await this.cache(linkElement);
-    return cache.get(String(value)) ?? String(value);
+    const key = this.cacheKey(linkElement, linkFilter);
+    const cache = await this.cache(key);
+    const hit = cache.get(String(value));
+    if (hit) {
+      return hit;
+    }
+    if (this.connectivity.online() && this.isDict(linkElement)) {
+      const opts = await this.search(linkElement, String(value), linkFilter);
+      const found = opts.find((o) => String(o.value) === String(value));
+      if (found) {
+        return found.label;
+      }
+    }
+    return String(value);
   }
 
-  private async cache(linkElement: string): Promise<Map<string, string>> {
-    let m = this.mem.get(linkElement);
+  async labels(linkElement: string, values: unknown[], linkFilter?: string | null): Promise<string> {
+    const parts: string[] = [];
+    for (const v of values) {
+      const l = await this.label(linkElement, v, linkFilter);
+      if (l) {
+        parts.push(l);
+      }
+    }
+    return parts.join(', ');
+  }
+
+  private async cache(key: string): Promise<Map<string, string>> {
+    let m = this.mem.get(key);
     if (!m) {
-      const stored = await this.db.getMeta<[string, string][]>(`link:${linkElement}`);
+      const stored = await this.db.getMeta<[string, string][]>(`link:${key}`);
       m = new Map(stored ?? []);
-      this.mem.set(linkElement, m);
+      this.mem.set(key, m);
     }
     return m;
   }
 
-  private persist(linkElement: string, m: Map<string, string>): Promise<void> {
-    return this.db.setMeta(`link:${linkElement}`, [...m.entries()]);
+  private persist(key: string, m: Map<string, string>): Promise<void> {
+    return this.db.setMeta(`link:${key}`, [...m.entries()]);
   }
 }

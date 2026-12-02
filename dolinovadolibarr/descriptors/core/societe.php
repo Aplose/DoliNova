@@ -52,11 +52,11 @@ return array(
 	'hookContexts' => array('thirdpartycard', 'globalcard'),
 	'menu' => array('id' => 'thirdparties', 'route' => '/societe', 'position' => 10, 'group' => 'crm'),
 	'sections' => array(
-		array('key' => 'main',     'label' => 'General',  'position' => 10),
-		array('key' => 'address',  'label' => 'Address',  'position' => 20),
-		array('key' => 'contact',  'label' => 'Contact',  'position' => 30),
-		array('key' => 'legal',    'label' => 'ProfIds',  'position' => 40),
-		array('key' => 'commercial', 'label' => 'CommercialArea', 'position' => 50),
+		array('key' => 'main',     'label' => 'General',  'position' => 10, 'icon' => 'badge'),
+		array('key' => 'address',  'label' => 'Address',  'position' => 20, 'icon' => 'place'),
+		array('key' => 'contact',  'label' => 'Contact',  'position' => 30, 'icon' => 'call'),
+		array('key' => 'legal',    'label' => 'ProfIds',  'position' => 40, 'icon' => 'gavel'),
+		array('key' => 'commercial', 'label' => 'CommercialArea', 'position' => 50, 'icon' => 'handshake'),
 	),
 	'fields' => array(
 		// key = key of $fields; only the attributes to override are given
@@ -75,6 +75,14 @@ return array(
 		'town'        => array('visible' => 1, 'section' => 'address', 'width' => 8, 'contexts' => 'list,card,create,edit'),
 		'fk_pays'     => array('visible' => 1, 'section' => 'address', 'type' => 'link', 'linkElement' => 'c_country', 'widget' => 'autocomplete',
 			'property' => 'country_id', 'default' => '@entity.country', 'contexts' => 'card,create,edit'),
+		'fk_departement' => array('visible' => 1, 'section' => 'address', 'contexts' => 'card,create,edit', 'property' => 'state_id'),
+		'fk_typent'   => array('visible' => 1, 'section' => 'main', 'contexts' => 'card,create,edit', 'property' => 'typent_id'),
+		'fk_effectif' => array('visible' => 1, 'section' => 'main', 'contexts' => 'card,create,edit', 'property' => 'effectif_id'),
+		'fk_forme_juridique' => array('visible' => 1, 'section' => 'legal', 'contexts' => 'card,create,edit'),
+		'fk_stcomm'   => array('visible' => 1, 'section' => 'commercial', 'contexts' => 'card,create,edit', 'property' => 'stcomm_id', 'default' => 0),
+		'fk_prospectlevel' => array('visible' => 1, 'section' => 'commercial', 'contexts' => 'card,create,edit'),
+		'mode_reglement' => array('visible' => 1, 'section' => 'commercial', 'contexts' => 'card,create,edit', 'property' => 'mode_reglement_id'),
+		'cond_reglement' => array('visible' => 1, 'section' => 'commercial', 'contexts' => 'card,create,edit', 'property' => 'cond_reglement_id'),
 		'phone'       => array('visible' => 1, 'section' => 'contact', 'widget' => 'phone', 'contexts' => 'list,card,create,edit'),
 		'phone_mobile' => array('visible' => 1, 'section' => 'contact', 'widget' => 'phone', 'contexts' => 'card,create,edit'),
 		'email'       => array('visible' => 1, 'section' => 'contact', 'widget' => 'email', 'contexts' => 'list,card,create,edit'),
@@ -93,8 +101,8 @@ return array(
 		// Core column is superseded by the virtual editor below
 		'socialnetworks' => array('visible' => 0),
 		// Fields not stored in $fields but accepted by card.php (registre-proxys S3, S7-S9)
-		'@commercial' => array('virtual' => 1, 'type' => 'link:User', 'multiple' => 1, 'label' => 'SalesRepresentatives', 'section' => 'commercial', 'contexts' => 'card,create,edit'),
-		'@categories_customer' => array('virtual' => 1, 'type' => 'link:Categorie:customer', 'multiple' => 1, 'enabled' => "isModEnabled('categorie')", 'label' => 'CustomersProspectsCategoriesShort', 'section' => 'commercial', 'contexts' => 'card,create,edit'),
+		'@commercial' => array('virtual' => 1, 'type' => 'link:User', 'linkElement' => 'user', 'widget' => 'autocomplete', 'multiple' => 1, 'label' => 'SalesRepresentatives', 'section' => 'commercial', 'contexts' => 'card,create,edit'),
+		'@categories_customer' => array('virtual' => 1, 'type' => 'link:Categorie:customer', 'linkElement' => 'categorie', 'linkFilter' => 'customer', 'widget' => 'autocomplete', 'multiple' => 1, 'enabled' => "isModEnabled('categorie')", 'label' => 'CustomersProspectsCategoriesShort', 'section' => 'commercial', 'contexts' => 'card,create,edit'),
 		'@no_email'   => array('virtual' => 1, 'type' => 'boolean', 'widget' => 'checkbox', 'enabled' => "isModEnabled('mailing')", 'label' => 'No_Email', 'section' => 'contact', 'contexts' => 'card,create,edit'),
 		'@particulier' => array('virtual' => 1, 'type' => 'boolean', 'widget' => 'checkbox', 'label' => 'Individual', 'section' => 'main', 'contexts' => 'create'),
 		'@socialnetworks' => array('virtual' => 1, 'type' => 'json', 'enabled' => "isModEnabled('socialnetworks')", 'label' => 'SocialNetworksInformation', 'section' => 'contact', 'contexts' => 'card,create,edit'),

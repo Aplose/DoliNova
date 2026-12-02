@@ -88,6 +88,10 @@ export class App {
   readonly drawerOpen = signal(false);
   /** Accordion: only one category open at a time (null = all collapsed). */
   readonly expandedGroup = signal<string | null>(null);
+  /** Current hash route path without query (e.g. `/shipping/12`). */
+  readonly currentPath = signal(this.router.url.split('?')[0] || '/home');
+  /** Full router URL including query (classic embed title, etc.). */
+  readonly currentUrl = signal(this.router.url || '/home');
   private loginOpen = false;
   private userToggledGroup = false;
 
@@ -294,6 +298,20 @@ export class App {
     return String(base).replace(/\/?$/, '/') + 'index.php';
   });
 
+  /** Human label for the current screen (menu / catalog / static route). */
+  readonly pageContext = computed(() => {
+    void this.i18n.lang();
+    void this.meta.catalog();
+    return this.resolvePageContext(this.currentPath(), this.currentUrl());
+  });
+
+  /** Full chrome + browser title: `DoliNova — Shipping`. */
+  readonly windowTitle = computed(() => {
+    const brand = this.brandTitle() || 'DoliNova';
+    const ctx = this.pageContext();
+    return ctx ? `${brand} — ${ctx}` : brand;
+  });
+
   constructor() {
     afterNextRender(() => {
       this.theme.init();
@@ -331,12 +349,81 @@ export class App {
     });
     this.router.events.pipe(filter((e): e is NavigationEnd => e instanceof NavigationEnd)).subscribe((e) => {
       this.userToggledGroup = false;
-      const url = e.urlAfterRedirects.split('?')[0];
+      const full = e.urlAfterRedirects || '/home';
+      const url = full.split('?')[0];
+      this.currentUrl.set(full);
+      this.currentPath.set(url || '/home');
       const match = this.menuGroups().find((g) =>
         g.items.some((m) => url === m.route || url.startsWith(m.route + '/')),
       );
       this.expandedGroup.set(match?.id ?? null);
     });
+    effect(() => {
+      document.title = this.windowTitle();
+    });
+  }
+
+  /**
+   * Resolve a readable screen name from the URL.
+   * Prefer menu labels, then catalog object labels, then known static routes.
+   */
+  private resolvePageContext(path: string, fullUrl = ''): string {
+    const url = (path || '/').split('?')[0];
+    const clean = url.startsWith('/') ? url : `/${url}`;
+
+    // Classic embed can pass ?title=…
+    if (clean === '/classic' || clean.startsWith('/classic/')) {
+      const q = (fullUrl.split('?')[1] || '');
+      const params = new URLSearchParams(q);
+      const titled = (params.get('title') || '').trim();
+      if (titled) {
+        return titled;
+      }
+    }
+
+    // Longest matching menu item first (e.g. /parametrage/general before /parametrage).
+    let best: { route: string; label: string } | null = null;
+    for (const g of this.menuGroups()) {
+      for (const m of g.items) {
+        const route = m.route.startsWith('/') ? m.route : `/${m.route}`;
+        if (clean === route || clean.startsWith(route + '/')) {
+          if (!best || route.length > best.route.length) {
+            best = { route, label: m.label };
+          }
+        }
+      }
+    }
+    if (best) {
+      return best.label;
+    }
+
+    const segments = clean.split('/').filter(Boolean);
+    const head = segments[0] || 'home';
+
+    const staticMap: Record<string, string> = {
+      home: this.i18n.t('nav.home'),
+      sync: this.i18n.t('nav.syncCenter'),
+      'whats-new': this.i18n.t('nav.whatsNew'),
+      pair: this.i18n.t('nav.pairing'),
+      classic: this.i18n.t('nav.classic'),
+      users: this.i18n.t('users.title'),
+      groups: this.i18n.t('groups.title'),
+      parametrage: this.i18n.t('nav.parametrage'),
+    };
+    if (staticMap[head]) {
+      return staticMap[head];
+    }
+
+    const obj = this.meta.catalog()?.objects?.find((o) => o.element === head);
+    if (obj?.label) {
+      return obj.label;
+    }
+    const menu = this.menus().find((m) => m.route === `/${head}` || m.route === head);
+    if (menu?.label) {
+      return menu.label;
+    }
+    // Fallback: humanize the element key (shipping → Shipping).
+    return head.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
   }
 
   toggleDrawer(): void {

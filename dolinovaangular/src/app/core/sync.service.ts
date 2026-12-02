@@ -187,6 +187,7 @@ export class SyncService {
             seq: o.seq,
             action: o.action,
             element: o.element,
+            entity: o.entity,
             localId: o.localId,
             params: o.params,
             dependsOn: o.dependsOn,

@@ -160,4 +160,35 @@ if ($action === 'get-classic-stats') {
 	dolinova_json_exit(dolinova_classic_stats_list());
 }
 
+// Demo seed — create / purge sample data for managed objects
+if ($action === 'get-demo-seed') {
+	if (!dolinova_user_is_admin_cfg()) {
+		dolinova_json_exit(array('success' => false, 'error' => 'FORBIDDEN'), 403);
+	}
+	dol_include_once('/dolinova/class/seedservice.class.php');
+	$svc = new DoliNovaSeedService($db, $user, $langs);
+	$status = $svc->status();
+	dolinova_json_exit(array('success' => true) + $status);
+}
+
+if ($action === 'run-demo-seed') {
+	if (!dolinova_user_is_admin_cfg()) {
+		dolinova_json_exit(array('success' => false, 'error' => 'FORBIDDEN'), 403);
+	}
+	dol_include_once('/dolinova/class/seedservice.class.php');
+	$svc = new DoliNovaSeedService($db, $user, $langs);
+	$result = $svc->seed();
+	dolinova_json_exit(array('success' => !empty($result['success'])) + $result, !empty($result['success']) ? 200 : 500);
+}
+
+if ($action === 'purge-demo-seed') {
+	if (!dolinova_user_is_admin_cfg()) {
+		dolinova_json_exit(array('success' => false, 'error' => 'FORBIDDEN'), 403);
+	}
+	dol_include_once('/dolinova/class/seedservice.class.php');
+	$svc = new DoliNovaSeedService($db, $user, $langs);
+	$result = $svc->purge(true);
+	dolinova_json_exit(array('success' => true) + $result);
+}
+
 dolinova_json_exit(array('success' => false, 'error' => 'UNKNOWN_ACTION'), 400);

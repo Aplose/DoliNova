@@ -129,6 +129,13 @@ export class GatewayService {
     try {
       const env = await this.call<WhoAmI>({ action: 'session.whoami' });
       if (env.ok && env.data) {
+        const bootEntity = runtimeConfig().entity;
+        const serverEntity = env.data.entity?.id;
+        // Session entity changed in another tab — reload so Dexie scope + boot entity match (N2).
+        if (bootEntity && bootEntity > 0 && serverEntity && serverEntity !== bootEntity) {
+          window.location.reload();
+          return null;
+        }
         this.whoamiData.set(env.data);
         this.csrfToken.set(env.data.csrfToken ?? null);
         this.i18n.setFromDolibarr(env.data.user?.lang);
@@ -175,8 +182,8 @@ export class GatewayService {
     if (opts.params) {
       body['params'] = opts.params;
     }
-    // Entity the client prepared the request for (defense vs multi-tab / stale Dexie scope).
-    const entityId = this.whoamiData()?.entity?.id;
+    // Entity fixed at page load (PHP loader) — never whoami (N2).
+    const entityId = runtimeConfig().entity;
     if (entityId && entityId > 0) {
       body['entity'] = entityId;
     }

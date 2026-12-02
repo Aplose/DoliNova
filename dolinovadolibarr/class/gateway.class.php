@@ -50,6 +50,7 @@ class DoliNovaGateway
 		'session.logout' => 'SessionLogoutAction',
 		'meta.catalog' => 'MetaCatalogAction',
 		'meta.schema' => 'MetaSchemaAction',
+		'meta.dict' => 'MetaDictAction',
 		'object.list' => 'ObjectListAction',
 		'object.read' => 'ObjectReadAction',
 		'object.create' => 'ObjectCreateAction',
@@ -334,7 +335,8 @@ class DoliNovaGateway
 			$req['_seq'] = null;
 		}
 
-		$this->assertEntityMatch($req, $isWrite);
+		// sync.push is not isWrite() (batch of ops) but must still carry entity (N1/N5).
+		$this->assertEntityMatch($req, $isWrite || $req['action'] === 'sync.push');
 
 		if ($isWrite) {
 			if (empty($req['opId']) || !dolinova_is_uuid($req['opId'])) {
@@ -441,8 +443,8 @@ class DoliNovaGateway
 
 	/**
 	 * Refuse actions prepared for another entity than the current session/device entity.
-	 * Writes must carry `entity` (except switch/pair and CLI harnesses) so a stale tab cannot
-	 * silently write into the wrong société.
+	 * Writes (and sync.push) must carry `entity` so a stale tab cannot silently write into
+	 * the wrong société. Applies equally in CLI smoke tests (N5).
 	 *
 	 * @param array $req     Clean envelope
 	 * @param bool  $isWrite Whether this is a write action
@@ -459,9 +461,8 @@ class DoliNovaGateway
 			return;
 		}
 
-		$harness = (PHP_SAPI === 'cli' || defined('NOSESSION'));
 		if (!isset($req['entity'])) {
-			if ($isWrite && !$harness) {
+			if ($isWrite) {
 				throw new DoliNovaException('ENTITY_MISMATCH', $this->msg('ENTITY_MISMATCH'), 'entity');
 			}
 			return;

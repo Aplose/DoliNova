@@ -341,13 +341,18 @@ class DoliNovaDescriptorManager
 			// Type
 			$rawType = isset($core['type']) ? $core['type'] : (isset($desc['type']) ? $desc['type'] : 'varchar');
 			list($type, $length) = self::normalizeType($rawType);
-			$linkElement = isset($desc['linkElement']) ? $desc['linkElement'] : self::linkElementFromType($rawType);
+			$linkMeta = self::parseLinkMeta(isset($desc['type']) ? $desc['type'] : $rawType);
+			$linkElement = isset($desc['linkElement']) ? $desc['linkElement'] : $linkMeta['element'];
+			$linkFilter = isset($desc['linkFilter']) ? (string) $desc['linkFilter'] : $linkMeta['filter'];
+			if ($linkElement === null) {
+				$linkElement = self::linkElementFromType($rawType);
+			}
 			if (isset($desc['type'])) {
 				list($type, $length2) = self::normalizeType($desc['type']);
 				if ($length2 !== null) {
 					$length = $length2;
 				}
-				if (strpos((string) $desc['type'], 'link:') === 0) {
+				if (strpos((string) $desc['type'], 'link:') === 0 || strpos((string) $desc['type'], 'integer:') === 0) {
 					$type = 'link';
 					if ($linkElement === null) {
 						$linkElement = self::linkElementFromType($desc['type']);
@@ -480,12 +485,14 @@ class DoliNovaDescriptorManager
 				'source' => $source,
 				'options' => $options,
 				'linkElement' => $linkElement,
+				'linkFilter' => ($linkFilter !== null && $linkFilter !== '') ? $linkFilter : null,
 				'multiple' => !empty($desc['multiple']),
 				'width' => isset($desc['width']) ? (int) $desc['width'] : null,
 				'virtual' => $virtual,
 				'property' => $property,
 				'contexts' => $contexts,
 				'noteditable' => !empty($core['noteditable']) || !empty($desc['noteditable']),
+				'_rawType' => isset($desc['type']) ? $desc['type'] : $rawType,
 			);
 		}
 
@@ -494,6 +501,14 @@ class DoliNovaDescriptorManager
 				$result[$key] = $def;
 			}
 		}
+
+		// Hydrate FK / dictionary widgets (options or autocomplete linkElement).
+		dol_include_once('/dolinova/class/dictservice.class.php');
+		$dictSvc = new DoliNovaDictService($this->db, $this->user, $this->langs);
+		foreach ($result as $k => &$def) {
+			$dictSvc->enrichField($k, $def);
+		}
+		unset($def);
 
 		uasort($result, function ($a, $b) {
 			if ($a['position'] === $b['position']) {
@@ -543,10 +558,12 @@ class DoliNovaDescriptorManager
 
 			$mapped = $this->mapExtraFieldType($type);
 			if ($mapped === null) {
-				continue; // unsupported type (sellist, chkbxlst, link, password, separate...)
+				continue; // unsupported type (password, separate...)
 			}
 			list($sType, $widget) = $mapped;
 			$options = null;
+			$linkElement = null;
+			$multiple = ($type === 'checkbox' || $type === 'chkbxlst');
 			if (in_array($type, array('select', 'radio', 'checkbox'), true)) {
 				$options = array();
 				$param = isset($attr['param'][$name]['options']) && is_array($attr['param'][$name]['options']) ? $attr['param'][$name]['options'] : array();
@@ -554,6 +571,23 @@ class DoliNovaDescriptorManager
 					$label = (string) $label;
 					$options[] = array('value' => (string) $value, 'label' => $this->tr(preg_replace('/\|.*$/', '', $label)));
 				}
+			} elseif (in_array($type, array('sellist', 'chkbxlst', 'link'), true)) {
+				// Dolibarr param often "table:labelfield:keyfield" or object class hint — best-effort societe/product/user.
+				$param = isset($attr['param'][$name]['options']) && is_array($attr['param'][$name]['options']) ? $attr['param'][$name]['options'] : array();
+				$first = (string) array_key_first($param);
+				if (stripos($first, 'societe') !== false || stripos($first, 'thirdparty') !== false) {
+					$linkElement = 'societe';
+				} elseif (stripos($first, 'product') !== false || stripos($first, 'produit') !== false) {
+					$linkElement = 'product';
+				} elseif (stripos($first, 'user') !== false) {
+					$linkElement = 'user';
+				} elseif (stripos($first, 'categorie') !== false || stripos($first, 'category') !== false) {
+					$linkElement = 'categorie';
+				} else {
+					$linkElement = 'societe';
+				}
+				$sType = 'link';
+				$widget = 'autocomplete';
 			}
 			$langfile = !empty($attr['langfile'][$name]) ? (string) $attr['langfile'][$name] : '';
 			if ($langfile !== '') {
@@ -580,8 +614,9 @@ class DoliNovaDescriptorManager
 				'help' => !empty($attr['help'][$name]) ? $this->tr($attr['help'][$name]) : null,
 				'source' => 'extrafield',
 				'options' => $options,
-				'linkElement' => null,
-				'multiple' => ($type === 'checkbox'),
+				'linkElement' => $linkElement,
+				'linkFilter' => null,
+				'multiple' => $multiple,
 				'width' => null,
 				'virtual' => false,
 				'property' => $key,
@@ -632,9 +667,34 @@ class DoliNovaDescriptorManager
 				return array('select', 'radio');
 			case 'checkbox':
 				return array('select', 'checkbox');
+			case 'sellist':
+			case 'link':
+				return array('link', 'autocomplete');
+			case 'chkbxlst':
+				return array('link', 'autocomplete');
 			default:
 				return null;
 		}
+	}
+
+	/**
+	 * Parse link:Class[:filter] / integer:Class:path[:filter] into element + optional filter.
+	 *
+	 * @param string $rawType Raw type
+	 * @return array{element:?string,filter:?string}
+	 */
+	public static function parseLinkMeta($rawType)
+	{
+		$rawType = trim((string) $rawType);
+		$element = self::linkElementFromType($rawType);
+		$filter = null;
+		// link:Categorie:customer (no class path) — trailing token is the category type.
+		if (preg_match('/^(?:integer|link):Categorie:([A-Za-z0-9_]+)$/', $rawType, $m)) {
+			$filter = $m[1];
+		} elseif (preg_match('/^link:([A-Za-z_][A-Za-z0-9_]*):([A-Za-z0-9_]+)$/', $rawType, $m)) {
+			$filter = $m[2];
+		}
+		return array('element' => $element, 'filter' => $filter);
 	}
 
 	/**
@@ -659,6 +719,8 @@ class DoliNovaDescriptorManager
 			'Categorie' => 'categorie',
 			'Project' => 'project',
 			'Projet' => 'project',
+			'Entrepot' => 'entrepot',
+			'Account' => 'bank_account',
 		);
 		if (isset($map[$class])) {
 			return $map[$class];
@@ -726,6 +788,28 @@ class DoliNovaDescriptorManager
 			return $key.'_id';
 		}
 		return $key;
+	}
+
+	/**
+	 * Default Material icon for a form section key.
+	 *
+	 * @param string $key
+	 * @return string
+	 */
+	public static function defaultSectionIcon($key)
+	{
+		static $map = array(
+			'main' => 'badge',
+			'address' => 'place',
+			'contact' => 'call',
+			'legal' => 'gavel',
+			'commercial' => 'handshake',
+			'tiers' => 'groups',
+			'price' => 'sell',
+			'notes' => 'notes',
+			'extrafields' => 'playlist_add',
+		);
+		return isset($map[$key]) ? $map[$key] : 'tune';
 	}
 
 	/**
@@ -839,8 +923,11 @@ class DoliNovaDescriptorManager
 			if ($def['length'] !== null && $def['type'] === 'varchar') {
 				$field['length'] = $def['length'];
 			}
-			if ($def['type'] === 'link' && !empty($def['linkElement'])) {
+			if (!empty($def['linkElement']) && ($def['type'] === 'link' || $def['type'] === 'select')) {
 				$field['linkElement'] = $def['linkElement'];
+			}
+			if (!empty($def['linkFilter'])) {
+				$field['linkFilter'] = $def['linkFilter'];
 			}
 			$field += array(
 				'label' => $def['label'],
@@ -878,7 +965,12 @@ class DoliNovaDescriptorManager
 		foreach ((isset($descriptor['sections']) ? $descriptor['sections'] : array()) as $section) {
 			$knownSectionKeys[$section['key']] = true;
 			if (isset($usedSections[$section['key']])) {
-				$sections[] = array('key' => $section['key'], 'label' => $this->tr($section['label']), 'position' => (int) $section['position']);
+				$sections[] = array(
+					'key' => $section['key'],
+					'label' => $this->tr($section['label']),
+					'position' => (int) $section['position'],
+					'icon' => isset($section['icon']) ? (string) $section['icon'] : self::defaultSectionIcon($section['key']),
+				);
 			}
 		}
 		// Sections inferred for dynamic core fields (not declared in the descriptor).
@@ -886,10 +978,20 @@ class DoliNovaDescriptorManager
 			if (isset($knownSectionKeys[$sectionKey]) || $sectionKey === 'extrafields') {
 				continue;
 			}
-			$sections[] = array('key' => $sectionKey, 'label' => $this->tr(ucfirst($sectionKey)), 'position' => 80);
+			$sections[] = array(
+				'key' => $sectionKey,
+				'label' => $this->tr(ucfirst($sectionKey)),
+				'position' => 80,
+				'icon' => self::defaultSectionIcon($sectionKey),
+			);
 		}
 		if (isset($usedSections['extrafields'])) {
-			$sections[] = array('key' => 'extrafields', 'label' => $this->tr('DoliNovaExtraFields'), 'position' => 90);
+			$sections[] = array(
+				'key' => 'extrafields',
+				'label' => $this->tr('DoliNovaExtraFields'),
+				'position' => 90,
+				'icon' => 'playlist_add',
+			);
 		}
 		usort($sections, function ($a, $b) {
 			if ($a['position'] === $b['position']) {

@@ -227,12 +227,19 @@ export interface SchemaField {
   source?: string;
   options?: SchemaOption[];
   linkElement?: string;
+  /** Category type / subtype for meta.dict (e.g. customer). */
+  linkFilter?: string;
+  multiple?: boolean;
+  icon?: string;
+  width?: number;
 }
 
 export interface SchemaSection {
   key: string;
   label: string;
   position?: number;
+  icon?: string;
+  color?: string;
 }
 
 export interface SchemaObjectMeta {

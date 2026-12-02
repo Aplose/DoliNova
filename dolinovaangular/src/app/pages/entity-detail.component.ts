@@ -26,6 +26,7 @@ import { OutboxService } from '../core/outbox.service';
 import { SyncService } from '../core/sync.service';
 import { isLocalId } from '../core/util';
 import { I18nService, TranslatePipe } from '../i18n/i18n.service';
+import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { ConfirmDialogComponent } from '../ui/confirm-dialog.component';
 import { EntityFormComponent } from '../ui/entity-form.component';
 import { RelatedContactsComponent } from '../ui/related-contacts.component';
@@ -35,10 +36,12 @@ interface ViewRow {
   label: string;
   value: string;
   wide: boolean;
+  html?: boolean;
 }
 interface ViewSection {
   key: string;
   label: string;
+  icon: string;
   rows: ViewRow[];
 }
 
@@ -72,12 +75,23 @@ export class EntityDetailComponent {
   private readonly dialog = inject(MatDialog);
   private readonly snack = inject(MatSnackBar);
   private readonly i18n = inject(I18nService);
+  private readonly sanitizer = inject(DomSanitizer);
 
-  readonly element: string = (this.route.snapshot.data['element'] as string | undefined) ?? this.route.snapshot.paramMap.get('element') ?? '';
-  readonly isNew: boolean = this.route.snapshot.data['mode'] === 'new';
+  /** Reactive: `:element/:id` reuses this component across societe ↔ product ↔ contact. */
+  private readonly params = toSignal(this.route.paramMap, { initialValue: this.route.snapshot.paramMap });
+  private readonly dataMap = toSignal(this.route.data, { initialValue: this.route.snapshot.data });
+  readonly element = computed(
+    () =>
+      (this.dataMap()?.['element'] as string | undefined) ??
+      this.params()?.get('element') ??
+      '',
+  );
+  readonly isNew = computed(() => this.dataMap()?.['mode'] === 'new');
 
-  private readonly params = toSignal(this.route.paramMap);
   readonly id = computed<string | number | null>(() => {
+    if (this.isNew()) {
+      return null;
+    }
     const raw = this.params()?.get('id');
     if (raw == null) {
       return null;
@@ -97,8 +111,8 @@ export class EntityDetailComponent {
 
   readonly title = computed(() => {
     const rec = this.record();
-    if (this.isNew) {
-      const label = this.meta.catalog()?.objects.find((o) => o.element === this.element)?.label ?? this.element;
+    if (this.isNew()) {
+      const label = this.meta.catalog()?.objects.find((o) => o.element === this.element())?.label ?? this.element();
       return this.i18n.t('obj.newTitle', { label });
     }
     const titleFields = this.cardSchema()?.object?.titleFields ?? this.formSchema()?.object?.titleFields ?? [];
@@ -145,14 +159,14 @@ export class EntityDetailComponent {
   });
 
   /** Show linked contacts/addresses on a third-party card. */
-  readonly showRelatedContacts = computed(() => this.element === 'societe' && !this.isNew && !this.editing());
+  readonly showRelatedContacts = computed(() => this.element() === 'societe' && !this.isNew() && !this.editing());
 
   readonly canWrite = computed(() => {
-    const r = this.gateway.whoamiData()?.rights?.[this.element];
+    const r = this.gateway.whoamiData()?.rights?.[this.element()];
     return r ? r['creer'] !== false : true;
   });
   readonly canDelete = computed(() => {
-    const r = this.gateway.whoamiData()?.rights?.[this.element];
+    const r = this.gateway.whoamiData()?.rights?.[this.element()];
     return r ? r['supprimer'] !== false : true;
   });
 
@@ -162,32 +176,62 @@ export class EntityDetailComponent {
     if (!rec) {
       return [];
     }
+    const el = this.element();
     return this.outbox
       .ops()
       .filter(
         (o) =>
-          o.element === this.element &&
+          o.element === el &&
           (o.status === 'error' || o.status === 'conflict') &&
           (o.params['id'] === rec.id || o.localId === rec.id),
       );
   });
 
+  private schemaToken = 0;
+
   constructor() {
-    void this.meta.getSchema(this.element, this.isNew ? 'create' : 'card').then((s) => this.cardSchema.set(s));
-    void this.meta.getSchema(this.element, this.isNew ? 'create' : 'edit').then((s) => {
-      this.formSchema.set(s);
-      if (this.isNew) {
-        this.openCreateForm(s);
+    // Reload schemas when element / mode changes (component instance may be reused).
+    effect(() => {
+      const el = this.element();
+      const isNew = this.isNew();
+      if (!el) {
+        return;
       }
+      const token = ++this.schemaToken;
+      untracked(() => {
+        this.cardSchema.set(null);
+        this.formSchema.set(null);
+        this.record.set(isNew ? null : undefined);
+        this.editing.set(false);
+        this.viewSections.set([]);
+        this.serverErrors.set({});
+        this.formValues.set({});
+      });
+      void this.meta.getSchema(el, isNew ? 'create' : 'card').then((s) => {
+        if (token === this.schemaToken && this.element() === el) {
+          this.cardSchema.set(s);
+        }
+      });
+      void this.meta.getSchema(el, isNew ? 'create' : 'edit').then((s) => {
+        if (token !== this.schemaToken || this.element() !== el) {
+          return;
+        }
+        this.formSchema.set(s);
+        if (isNew) {
+          this.openCreateForm(s);
+        }
+      });
     });
 
-    // (Re)load the object when the route id changes — including the localId → id URL rewrite.
+    // (Re)load the object when the route id / element changes — including the localId → id URL rewrite.
     effect(() => {
+      const el = this.element();
       const id = this.id();
+      const isNew = this.isNew();
       this.sync.dataVersion();
       this.outbox.ops().length;
-      if (!this.isNew && id !== null) {
-        untracked(() => void this.load(id));
+      if (!isNew && id !== null && el) {
+        untracked(() => void this.load(el, id));
       }
     });
 
@@ -207,24 +251,24 @@ export class EntityDetailComponent {
     });
   }
 
-  private async load(id: string | number): Promise<void> {
-    let rec = await this.data.getOrFetch(this.element, id);
+  private async load(element: string, id: string | number): Promise<void> {
+    let rec = await this.data.getOrFetch(element, id);
     if (!rec && isLocalId(id)) {
       // The temporary id was just replaced by the definitive one: follow it.
       const resolved = await this.data.resolveLocalId(id);
       if (resolved !== undefined) {
-        await this.router.navigate(['/', this.element, resolved], { replaceUrl: true });
+        await this.router.navigate(['/', element, resolved], { replaceUrl: true });
         return;
       }
     }
-    if (this.id() !== id) {
+    if (this.id() !== id || this.element() !== element) {
       return; // route changed meanwhile
     }
     this.record.set(rec ?? null);
     if (rec && !rec.dirty && !isLocalId(id) && this.connectivity.online() && !this.editing()) {
       // Stale-while-revalidate: show the local copy now, then refresh from the server.
-      rec = await this.sync.refreshObject(this.element, id, true);
-      if (rec && this.id() === id) {
+      rec = await this.sync.refreshObject(element, id, true);
+      if (rec && this.id() === id && this.element() === element) {
         this.record.set(rec);
       }
     }
@@ -236,25 +280,53 @@ export class EntityDetailComponent {
       const rows: ViewRow[] = [];
       for (const f of g.fields) {
         const raw = rec.data[f.key];
+        const w = widgetOf(f);
         let value = '';
+        let html = false;
         if (isAutoCode(f.key, raw)) {
           value = this.i18n.t('obj.autoCode');
-        } else if (raw === null || raw === undefined || raw === '') {
+        } else if (raw === null || raw === undefined || raw === '' || (Array.isArray(raw) && raw.length === 0)) {
           value = '';
+        } else if (w === 'html') {
+          value = String(raw);
+          html = true;
+        } else if (Array.isArray(raw) && f.options?.length) {
+          value = raw
+            .map((v) => f.options!.find((o) => String(o.value) === String(v))?.label ?? String(v))
+            .join(', ');
+        } else if (Array.isArray(raw) && f.linkElement) {
+          value = await this.links.labels(f.linkElement, raw, f.linkFilter);
         } else if (f.options?.length) {
-          value = f.options.find((o) => String(o.value) === String(raw))?.label ?? String(raw);
-        } else if (widgetOf(f) === 'autocomplete' && f.linkElement) {
-          value = await this.links.label(f.linkElement, raw);
-        } else if (widgetOf(f) === 'checkbox') {
+          if (Array.isArray(raw)) {
+            value = raw
+              .map((v) => f.options!.find((o) => String(o.value) === String(v))?.label ?? String(v))
+              .join(', ');
+          } else {
+            value = f.options.find((o) => String(o.value) === String(raw))?.label ?? String(raw);
+          }
+        } else if ((w === 'autocomplete' || w === 'multiselect' || f.type === 'link') && f.linkElement) {
+          value = Array.isArray(raw)
+            ? await this.links.labels(f.linkElement, raw, f.linkFilter)
+            : await this.links.label(f.linkElement, raw, f.linkFilter);
+        } else if (w === 'checkbox') {
           value = this.i18n.t(raw ? 'common.yes' : 'common.no');
         } else {
           value = String(raw);
         }
-        rows.push({ label: f.label, value, wide: widgetOf(f) === 'textarea' });
+        rows.push({
+          label: f.label,
+          value,
+          wide: w === 'textarea' || w === 'html' || html,
+          html,
+        });
       }
-      sections.push({ key: g.key, label: g.label, rows });
+      sections.push({ key: g.key, label: g.label, icon: g.icon, rows });
     }
     this.viewSections.set(sections);
+  }
+
+  safeHtml(html: string): SafeHtml {
+    return this.sanitizer.bypassSecurityTrustHtml(html);
   }
 
   startEdit(): void {
@@ -282,25 +354,26 @@ export class EntityDetailComponent {
   }
 
   cancel(): void {
-    if (this.isNew) {
-      void this.router.navigate(['/', this.element]);
+    if (this.isNew()) {
+      void this.router.navigate(['/', this.element()]);
     } else {
       this.editing.set(false);
     }
   }
 
   async save(values: Record<string, any>): Promise<void> {
+    const el = this.element();
     this.busy.set(true);
     try {
-      if (this.isNew) {
-        const rec = await this.outbox.create(this.element, values);
+      if (this.isNew()) {
+        const rec = await this.outbox.create(el, values);
         this.notify();
-        await this.router.navigate(['/', this.element, rec.id], { replaceUrl: true });
+        await this.router.navigate(['/', el, rec.id], { replaceUrl: true });
       } else {
-        await this.outbox.update(this.element, this.id()!, values);
+        await this.outbox.update(el, this.id()!, values);
         this.notify();
         this.editing.set(false);
-        this.record.set(await this.data.get(this.element, this.id()!));
+        this.record.set(await this.data.get(el, this.id()!));
       }
     } finally {
       this.busy.set(false);
@@ -318,6 +391,7 @@ export class EntityDetailComponent {
     if (!rec) {
       return;
     }
+    const el = this.element();
     const ok = await new Promise<boolean>((resolve) => {
       this.dialog
         .open(ConfirmDialogComponent, {
@@ -329,8 +403,8 @@ export class EntityDetailComponent {
     if (!ok) {
       return;
     }
-    await this.outbox.remove(this.element, rec.id);
+    await this.outbox.remove(el, rec.id);
     this.snack.open(this.i18n.t('obj.deleted'), undefined, { duration: 3000 });
-    await this.router.navigate(['/', this.element], { replaceUrl: true });
+    await this.router.navigate(['/', el], { replaceUrl: true });
   }
 }

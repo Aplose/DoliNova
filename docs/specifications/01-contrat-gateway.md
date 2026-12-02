@@ -134,7 +134,14 @@ Liste des objets exposés et menus. Lot 0 : uniquement `societe`.
 ```
 
 ### 4.3 `meta.schema`
-Paramètres : `{ "context": "list" | "card" | "create" | "edit" }`. Retourne le schéma d'écran fusionné (chapitre 4 du cahier des charges).
+Paramètres : `{ "context": "list" | "card" | "create" | "edit" }`. Retourne le schéma d'écran fusionné (chapitre 4 du cahier des charges). Les champs FK / dictionnaires portent `options` (petits dicts), `linkElement` + `widget: autocomplete` (gros liens), et éventuellement `multiple` / `linkFilter` (catégories).
+
+### 4.3b `meta.dict`
+Recherche légère de dictionnaires / listes de liens **sans** descripteur CommonObject (pays, typent, catégories, users, comptes bancaires…).
+
+Paramètres : `{ "dict"|"linkElement": "c_country", "search"?: string, "limit"?: 30, "linkFilter"|"categoryType"?: "customer" }`.
+
+Réponse : `{ "options": [ { "value": 1, "label": "France" }, … ] }`.
 
 ```json
 "data": {
@@ -199,7 +206,9 @@ Réponse : `{ "changes": [ { "element": "societe", "id": 42, "object": {…} } ]
 Règles : objets dont `tms > since`, filtrés par le profil et les droits ; `deleted` lu dans `dolinova_tombstone` (`date_delete > since`). `since = null` = synchronisation initiale complète par pages.
 
 ### 4.10 `sync.push`
-Paramètres : `{ "operations": [ { "opId", "seq", "action", "element", "localId", "params", "dependsOn": [] } ] }` (≤ 50 opérations).
+Paramètres : `{ "operations": [ { "opId", "seq", "action", "element", "entity", "localId", "params", "dependsOn": [] } ] }` (≤ 50 opérations).
+
+Chaque opération DOIT porter `entity` (entité au moment de la mise en outbox). À défaut, le serveur reprend `entity` de l'enveloppe `sync.push`. Une opération dont `entity` ≠ `$conf->entity` est refusée (`ENTITY_MISMATCH`) sans bloquer les autres.
 Réponse : `{ "results": [ { "opId", "status": "done" | "rejected" | "conflict" | "pending", "data": {…}, "errors": [] } ], "idmap": [ { "localId": "tmp:…", "id": 42, "ref": "…" } ] }`.
 Chaque opération est exécutée dans **sa propre transaction** via la même fonction que l'action directe ; un échec bloque les opérations qui en dépendent (`DEPENDENCY_PENDING`), pas les autres.
 

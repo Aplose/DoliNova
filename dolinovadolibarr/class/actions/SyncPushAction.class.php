@@ -122,14 +122,25 @@ class DoliNovaSyncPushAction implements DoliNovaActionInterface
 				}
 			}
 
-			$envelope = $gateway->runOperation(array(
+			// Prefer per-op entity (outbox stamp); fall back to sync.push envelope entity (N1).
+			$opEntity = null;
+			if (isset($op['entity']) && is_numeric($op['entity'])) {
+				$opEntity = (int) $op['entity'];
+			} elseif (isset($req['entity']) && is_numeric($req['entity'])) {
+				$opEntity = (int) $req['entity'];
+			}
+			$run = array(
 				'v' => DoliNovaGateway::CONTRACT_VERSION,
 				'action' => $op['action'],
 				'element' => (isset($op['element']) && is_string($op['element'])) ? $op['element'] : null,
 				'params' => $opParams,
 				'opId' => $opId,
 				'_seq' => isset($op['seq']) ? (int) $op['seq'] : null,
-			));
+			);
+			if ($opEntity !== null) {
+				$run['entity'] = $opEntity;
+			}
+			$envelope = $gateway->runOperation($run);
 
 			if (!empty($envelope['ok'])) {
 				$done[$opId] = true;
