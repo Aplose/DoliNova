@@ -12,7 +12,8 @@ if ($action === 'check-module' || $action === '') {
 }
 
 if ($action === 'reload-module') {
-	$confirm = (string) ($body['confirm'] ?? ($_REQUEST['confirm'] ?? ''));
+	// Confirmation only from JSON body (CSRF + POST already enforced in _bootstrap).
+	$confirm = isset($body['confirm']) ? (string) $body['confirm'] : '';
 	if ($confirm !== 'RELOAD_DOLINOVA') {
 		dolinova_json_exit(array('success' => false, 'error' => 'CONFIRMATION_REQUIRED'), 400);
 	}

@@ -482,24 +482,8 @@ class DoliNovaGateway
 	 */
 	protected function checkCsrf(array $req)
 	{
-		if (!getDolGlobalInt('MAIN_SECURITY_CSRF_WITH_TOKEN')) {
-			return;
-		}
-		// CLI / NOSESSION harnesses have no browser CSRF cookie cycle.
-		if (PHP_SAPI === 'cli' || defined('NOSESSION')) {
-			return;
-		}
 		$token = isset($req['token']) ? (string) $req['token'] : '';
-		$valid = false;
-		if ($token !== '') {
-			foreach (array(currentToken(), newToken()) as $candidate) {
-				if ($candidate !== '' && hash_equals((string) $candidate, $token)) {
-					$valid = true;
-					break;
-				}
-			}
-		}
-		if (!$valid) {
+		if (!dolinova_csrf_token_valid($token)) {
 			throw new DoliNovaException('CSRF_INVALID', $this->msg('CSRF_INVALID'));
 		}
 	}

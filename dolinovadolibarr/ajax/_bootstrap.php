@@ -95,3 +95,28 @@ function dolinova_user_is_admin_cfg()
 	dol_include_once('/dolinova/lib/dolinova.lib.php');
 	return dolinova_is_any_admin();
 }
+
+// Write actions: POST + JSON + CSRF (gateway-equivalent). Confirmation for destructive
+// ops must live in the JSON body — never accept write via GET/query string alone.
+$dolinovaAjaxWriteActions = array(
+	'save-general',
+	'save-ia',
+	'save-fields-layout',
+	'run-demo-seed',
+	'purge-demo-seed',
+	'track-classic',
+	'reload-module',
+);
+if (in_array($action, $dolinovaAjaxWriteActions, true)) {
+	if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+		dolinova_json_exit(array('success' => false, 'error' => 'METHOD_NOT_ALLOWED'), 405);
+	}
+	$contentType = isset($_SERVER['CONTENT_TYPE']) ? strtolower((string) $_SERVER['CONTENT_TYPE']) : '';
+	if (strpos($contentType, 'application/json') === false) {
+		dolinova_json_exit(array('success' => false, 'error' => 'UNSUPPORTED_MEDIA_TYPE'), 415);
+	}
+	$token = isset($body['token']) && is_string($body['token']) ? $body['token'] : '';
+	if (!dolinova_csrf_token_valid($token)) {
+		dolinova_json_exit(array('success' => false, 'error' => 'CSRF_INVALID'), 403);
+	}
+}

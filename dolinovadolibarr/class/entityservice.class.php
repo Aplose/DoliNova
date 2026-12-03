@@ -673,16 +673,7 @@ class DoliNovaEntityService
 	 */
 	public function tableExists($tableWithoutPrefix)
 	{
-		$table = $this->db->prefix().preg_replace('/[^a-z0-9_]/i', '', $tableWithoutPrefix);
-		if ($table === '') {
-			return false;
-		}
-		if (method_exists($this->db, 'DDLDescTable')) {
-			$res = $this->db->DDLDescTable($table);
-			return $res && $this->db->num_rows($res) > 0;
-		}
-		$res = $this->db->query("SELECT 1 FROM ".$table." WHERE 1=0");
-		return (bool) $res;
+		return dolinova_table_exists($this->db, $tableWithoutPrefix);
 	}
 
 	/**
@@ -691,23 +682,6 @@ class DoliNovaEntityService
 	 */
 	protected function tableColumns($tableWithoutPrefix)
 	{
-		$table = $this->db->prefix().preg_replace('/[^a-z0-9_]/i', '', $tableWithoutPrefix);
-		$cols = array();
-		if (!method_exists($this->db, 'DDLDescTable')) {
-			return $cols;
-		}
-		$res = $this->db->DDLDescTable($table);
-		if ($res) {
-			while ($obj = $this->db->fetch_object($res)) {
-				// Field name differs by driver: Field / field / column_name
-				foreach (array('Field', 'field', 'column_name', 'COLUMN_NAME') as $k) {
-					if (isset($obj->$k)) {
-						$cols[] = (string) $obj->$k;
-						break;
-					}
-				}
-			}
-		}
-		return $cols;
+		return dolinova_table_columns($this->db, $tableWithoutPrefix);
 	}
 }

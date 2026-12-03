@@ -432,6 +432,97 @@ function dolinova_sync_landing_page($db, $enabled)
 }
 
 /**
+ * Portable table existence check (no SHOW TABLES).
+ *
+ * @param DoliDB $db
+ * @param string $tableWithoutPrefix Table name without MAIN_DB_PREFIX
+ * @return bool
+ */
+function dolinova_table_exists($db, $tableWithoutPrefix)
+{
+	$table = $db->prefix().preg_replace('/[^a-z0-9_]/i', '', (string) $tableWithoutPrefix);
+	if ($table === '' || $table === $db->prefix()) {
+		return false;
+	}
+	if (method_exists($db, 'DDLDescTable')) {
+		$res = $db->DDLDescTable($table);
+		return $res && $db->num_rows($res) > 0;
+	}
+	$res = $db->query("SELECT 1 FROM ".$table." WHERE 1 = 0");
+	return (bool) $res;
+}
+
+/**
+ * Portable column list for a table (no SHOW COLUMNS).
+ *
+ * @param DoliDB $db
+ * @param string $tableWithoutPrefix Table name without MAIN_DB_PREFIX
+ * @return string[]
+ */
+function dolinova_table_columns($db, $tableWithoutPrefix)
+{
+	$table = $db->prefix().preg_replace('/[^a-z0-9_]/i', '', (string) $tableWithoutPrefix);
+	$cols = array();
+	if ($table === '' || $table === $db->prefix() || !method_exists($db, 'DDLDescTable')) {
+		return $cols;
+	}
+	$res = $db->DDLDescTable($table);
+	if ($res) {
+		while ($obj = $db->fetch_object($res)) {
+			foreach (array('Field', 'field', 'column_name', 'COLUMN_NAME') as $k) {
+				if (isset($obj->$k)) {
+					$cols[] = (string) $obj->$k;
+					break;
+				}
+			}
+		}
+	}
+	return $cols;
+}
+
+/**
+ * @param DoliDB $db
+ * @param string $tableWithoutPrefix
+ * @param string $column
+ * @return bool
+ */
+function dolinova_table_has_column($db, $tableWithoutPrefix, $column)
+{
+	$column = (string) $column;
+	if ($column === '') {
+		return false;
+	}
+	return in_array($column, dolinova_table_columns($db, $tableWithoutPrefix), true);
+}
+
+/**
+ * Validate a Dolibarr CSRF token (same rules as the gateway session write path).
+ * No-op when MAIN_SECURITY_CSRF_WITH_TOKEN is off, or under CLI / NOSESSION harnesses.
+ *
+ * @param string $token
+ * @return bool True when the token is acceptable
+ */
+function dolinova_csrf_token_valid($token)
+{
+	if (!getDolGlobalInt('MAIN_SECURITY_CSRF_WITH_TOKEN')) {
+		return true;
+	}
+	if (PHP_SAPI === 'cli' || defined('NOSESSION')) {
+		return true;
+	}
+	$token = (string) $token;
+	if ($token === '') {
+		return false;
+	}
+	foreach (array(currentToken(), newToken()) as $candidate) {
+		if ($candidate !== '' && hash_equals((string) $candidate, $token)) {
+			return true;
+		}
+	}
+	return false;
+}
+
+/**
  * Compatibility layer matching the installed Dolibarr major version (highest compat/v<N> with N <= major).
  *
  * @return DoliNovaCompatInterface

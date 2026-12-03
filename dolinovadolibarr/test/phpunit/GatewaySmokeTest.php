@@ -191,5 +191,59 @@ $req['params']['localId'] = 'tmp:dev_SMK:societe:'.random_int(1, 99999);
 $r = $gwL->handleRequest($req);
 assert_true(empty($r['ok']) && ($r['errors'][0]['code'] ?? '') === 'FORBIDDEN', 'lecteur cannot create: '.($r['errors'][0]['code'] ?? json_encode($r)));
 
+// R1: meta.dict respects rights + visibility (CA-03 / CA-04 style)
+$r = $gwL->handleRequest(array(
+	'v' => 1,
+	'action' => 'meta.dict',
+	'entity' => $entity,
+	'params' => array('dict' => 'project', 'limit' => 5),
+));
+assert_true(empty($r['ok']) && ($r['errors'][0]['code'] ?? '') === 'FORBIDDEN', 'lecteur meta.dict project → FORBIDDEN');
+
+$c_country = $gw->handleRequest(array(
+	'v' => 1,
+	'action' => 'meta.dict',
+	'entity' => $entity,
+	'params' => array('dict' => 'c_country', 'search' => 'fran', 'limit' => 5),
+));
+assert_true(!empty($c_country['ok']) && is_array($c_country['data']['options'] ?? null), 'meta.dict c_country open to connected user');
+
+$commercial = new User($db);
+$commercial->fetch(0, 'commercial');
+$commercial->getrights();
+$gwC = new DoliNovaGateway($db, $commercial, $langs, 'session');
+$listC = $gwC->handleRequest(array(
+	'v' => 1,
+	'action' => 'object.list',
+	'element' => 'societe',
+	'entity' => $entity,
+	'params' => array('limit' => 500),
+));
+$dictC = $gwC->handleRequest(array(
+	'v' => 1,
+	'action' => 'meta.dict',
+	'entity' => $entity,
+	'params' => array('dict' => 'societe', 'limit' => 500),
+));
+assert_true(!empty($listC['ok']) && !empty($dictC['ok']), 'commercial object.list + meta.dict societe ok');
+$listIds = array();
+foreach (($listC['data']['items'] ?? array()) as $row) {
+	$id = (int) ($row['rowid'] ?? $row['id'] ?? 0);
+	if ($id > 0) {
+		$listIds[$id] = true;
+	}
+}
+$dictIds = array();
+foreach (($dictC['data']['options'] ?? array()) as $opt) {
+	$id = (int) ($opt['value'] ?? 0);
+	if ($id > 0) {
+		$dictIds[$id] = true;
+	}
+}
+$extra = array_diff_key($dictIds, $listIds);
+assert_true(count($listIds) > 0, 'commercial object.list societe non-empty');
+assert_true(count($extra) === 0, 'commercial meta.dict societe ⊆ object.list (no extras): '.json_encode(array_keys($extra)));
+assert_true(count($dictIds) > 0 && count($dictIds) <= count($listIds), 'commercial meta.dict societe non-empty and not wider than list (dict='.count($dictIds).' list='.count($listIds).')');
+
 echo $fail ? "FAILED=$fail\n" : "ALL PASSED\n";
 exit($fail ? 1 : 0);

@@ -211,6 +211,18 @@ class DoliNovaObjectService
 				$sql .= " AND (".$a.".fk_user_action = ".((int) $this->user->id);
 				$sql .= " OR EXISTS (SELECT ua.fk_actioncomm FROM ".$this->db->prefix()."actioncomm_resources as ua WHERE ua.fk_actioncomm = ".$a.".id AND ua.element_type = 'user' AND ua.fk_element = ".((int) $this->user->id)."))";
 			}
+		} elseif ($element === 'project') {
+			// Same as projet/list.php: public + assigned contacts unless projet.all.lire.
+			if (!$this->descriptors->hasRight($descriptor, 'seeAll')) {
+				require_once DOL_DOCUMENT_ROOT.'/projet/class/project.class.php';
+				$projectstatic = new Project($this->db);
+				$projectsListId = $projectstatic->getProjectsAuthorizedForUser($this->user, 0, 1);
+				if ($projectsListId === '' || $projectsListId === null) {
+					$sql .= " AND 1 = 0";
+				} else {
+					$sql .= " AND ".$a.".rowid IN (".$this->db->sanitize($projectsListId).")";
+				}
+			}
 		}
 		return $sql;
 	}
@@ -564,13 +576,8 @@ class DoliNovaObjectService
 			return $cache[$table];
 		}
 		$set = array();
-		$res = $this->db->query("SHOW COLUMNS FROM ".$this->db->prefix().$table);
-		if ($res) {
-			while ($obj = $this->db->fetch_object($res)) {
-				if (!empty($obj->Field)) {
-					$set[$obj->Field] = true;
-				}
-			}
+		foreach (dolinova_table_columns($this->db, $table) as $col) {
+			$set[$col] = true;
 		}
 		$cache[$table] = $set;
 		return $set;

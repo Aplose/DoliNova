@@ -22,6 +22,7 @@ interface ClassicPageStat {
 }
 
 interface SeedStatus {
+  allowed: boolean;
   present: boolean;
   total: number;
   counts: Record<string, number>;
@@ -90,6 +91,9 @@ interface SeedStatus {
       <mat-card-content>
         <h2><mat-icon>database</mat-icon> {{ 'param.seed.title' | t }}</h2>
         <p class="hint">{{ 'param.seed.hint' | t }}</p>
+        @if (seed() && !seed()!.allowed) {
+          <p class="empty">{{ 'param.seed.notAllowed' | t }}</p>
+        }
         @if (seedBusy()) {
           <mat-progress-bar mode="indeterminate" />
         }
@@ -107,7 +111,13 @@ interface SeedStatus {
           </div>
         }
         <div class="seed-actions">
-          <button mat-flat-button color="primary" type="button" [disabled]="seedBusy()" (click)="runSeed()">
+          <button
+            mat-flat-button
+            color="primary"
+            type="button"
+            [disabled]="seedBusy() || !seed()?.allowed"
+            (click)="runSeed()"
+          >
             <mat-icon>playlist_add</mat-icon>
             {{ 'param.seed.run' | t }}
           </button>
@@ -297,6 +307,7 @@ export class ParamGeneralComponent implements OnInit {
   private async loadSeed(): Promise<void> {
     const res = await this.ajax.get<SeedStatus & { success?: boolean }>('parametrage', 'get-demo-seed');
     const status: SeedStatus = {
+      allowed: !!res?.allowed,
       present: !!res?.present,
       total: Number(res?.total) || 0,
       counts: res?.counts ?? {},
@@ -331,16 +342,27 @@ export class ParamGeneralComponent implements OnInit {
   }
 
   async runSeed(): Promise<void> {
+    if (!this.seed()?.allowed) {
+      this.snack.open(this.i18n.t('param.seed.notAllowed'), undefined, { duration: 4000 });
+      return;
+    }
     if (!window.confirm(this.i18n.t('param.seed.runConfirm'))) {
       return;
     }
     this.seedBusy.set(true);
     try {
-      const res = await this.ajax.post<{ success?: boolean; message?: string }>('parametrage', 'run-demo-seed', {});
+      const res = await this.ajax.post<{ success?: boolean; message?: string; error?: string }>(
+        'parametrage',
+        'run-demo-seed',
+        {},
+      );
       await this.loadSeed();
-      this.snack.open(res?.success ? this.i18n.t('param.seed.done') : res?.message || this.i18n.t('common.error'), undefined, {
-        duration: 3500,
-      });
+      const msg = res?.success
+        ? this.i18n.t('param.seed.done')
+        : res?.error === 'DEMO_SEED_NOT_ALLOWED' || res?.message === 'DEMO_SEED_NOT_ALLOWED'
+          ? this.i18n.t('param.seed.notAllowed')
+          : res?.message || this.i18n.t('common.error');
+      this.snack.open(msg, undefined, { duration: 3500 });
     } catch {
       this.snack.open(this.i18n.t('common.error'), undefined, { duration: 3000 });
     } finally {

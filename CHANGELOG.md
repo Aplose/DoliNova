@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+## [1.4.13] - 2026-12-03
+- security(R1): `meta.dict` exige les droits de lecture et réutilise `visibilityWhere` (CA-03/CA-04)
+- security(R2): endpoints `ajax/` d’écriture = POST JSON + jeton CSRF (comme le gateway)
+- security(R3): rendu HTML fiche sans `bypassSecurityTrustHtml` (assainissement Angular)
+- fix(R4): helpers portables `dolinova_table_exists` / `dolinova_table_columns` + garde CI
+- security(R5): seed démo derrière `DOLINOVA_DEMO_SEED_ALLOWED` (off par défaut) ; factures restent brouillon
+
 ## [1.4.12] - 2026-12-02
 - fix(écrans): champs obligatoires Dolibarr non masquables (UI + save serveur + apply create/edit)
 

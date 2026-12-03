@@ -51,7 +51,7 @@ class modDoliNova extends DolibarrModules
 		$this->descriptionlong = 'DoliNovaDescription';
 		$this->editor_name = 'Aplose';
 		$this->editor_url = 'https://www.aplose.fr';
-		$this->version = '1.4.12';
+		$this->version = '1.4.13';
 		$this->const_name = 'MAIN_MODULE_'.strtoupper($this->name);
 		$this->picto = 'dolinova@dolinova';
 
@@ -107,6 +107,7 @@ class modDoliNova extends DolibarrModules
 			8 => array('DOLINOVA_DEVICE_MODE_GROUPS', 'chaine', '', 'User group ids allowed to pair devices (empty = all)', 0, 'current', 0),
 			9 => array('DOLINOVA_IA_ENABLED', 'yesno', '0', 'Enable AI features in DoliNova', 0, 'current', 0),
 			10 => array('DOLINOVA_IA_MODEL', 'chaine', 'mistral-small-latest', 'Default Mistral model', 0, 'current', 0),
+			11 => array('DOLINOVA_DEMO_SEED_ALLOWED', 'yesno', '0', 'Allow demo seed/purge from Paramétrage (off by default)', 0, 'current', 0),
 		);
 
 		$this->boxes = array();

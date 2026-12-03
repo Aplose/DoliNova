@@ -21,6 +21,10 @@
  * \brief      Dictionary / FK registry: hydrate schema options and serve meta.dict search.
  */
 
+dol_include_once('/dolinova/lib/dolinova.lib.php');
+dol_include_once('/dolinova/class/doliNovaException.class.php');
+dol_include_once('/dolinova/class/objectservice.class.php');
+
 /**
  * Central map of technical fields → dictionary or link targets.
  */
@@ -305,9 +309,8 @@ class DoliNovaDictService
 		$searchCols = isset($def['search']) && is_array($def['search']) ? $def['search'] : array($labelCol);
 
 		$full = $this->db->prefix().$table;
-		// Table may not exist on all instances
-		$check = $this->db->query("SHOW TABLES LIKE '".$this->db->escape($full)."'");
-		if (!$check || $this->db->num_rows($check) === 0) {
+		// Table may not exist on all instances (portable check — no SHOW TABLES).
+		if (!dolinova_table_exists($this->db, $table)) {
 			return array();
 		}
 
@@ -362,101 +365,154 @@ class DoliNovaDictService
 	}
 
 	/**
+	 * Special dict key → DoliNova descriptor element (entrepot → stock).
+	 *
+	 * @return array<string,string>
+	 */
+	protected static function specialElementMap()
+	{
+		return array(
+			'societe' => 'societe',
+			'contact' => 'contact',
+			'product' => 'product',
+			'project' => 'project',
+			'user' => 'user',
+			'bank_account' => 'bank_account',
+			'entrepot' => 'stock',
+		);
+	}
+
+	/**
+	 * Enforce read rights for business-object dictionaries (SEC-30 / CA-04).
+	 * True dictionaries (c_*) stay open to any logged-in DoliNova user.
+	 *
+	 * @param string $special
+	 * @return array{0:DoliNovaObjectService,1:?array} Object service + optional descriptor
+	 * @throws DoliNovaException
+	 */
+	protected function assertSpecialAccess($special)
+	{
+		$svc = new DoliNovaObjectService($this->db, $this->user, $this->langs);
+		if ($special === 'categorie') {
+			if (!$this->user->hasRight('categorie', 'lire')) {
+				throw new DoliNovaException('FORBIDDEN', $this->langs->transnoentitiesnoconv('DoliNovaErrForbidden'));
+			}
+			return array($svc, null);
+		}
+		$map = self::specialElementMap();
+		if (!isset($map[$special])) {
+			throw new DoliNovaException('FORBIDDEN', $this->langs->transnoentitiesnoconv('DoliNovaErrForbidden'));
+		}
+		$descriptor = $svc->descriptors->load($map[$special]);
+		if ($descriptor === null) {
+			throw new DoliNovaException('FORBIDDEN', $this->langs->transnoentitiesnoconv('DoliNovaErrForbidden'));
+		}
+		$svc->requireRight($descriptor, 'read');
+		return array($svc, $descriptor);
+	}
+
+	/**
 	 * @param string      $special
 	 * @param string      $search
 	 * @param int         $limit
 	 * @param string|null $linkFilter
 	 * @return array<int,array{value:mixed,label:string}>
+	 * @throws DoliNovaException
 	 */
 	protected function searchSpecial($special, $search, $limit, $linkFilter)
 	{
 		global $conf;
 
+		list($objSvc, $descriptor) = $this->assertSpecialAccess($special);
+
 		$entity = isset($conf->entity) ? (int) $conf->entity : 1;
 		$like = $search !== '' ? "'%".$this->db->escape($this->db->escapeforlike($search))."%'" : null;
+		// Same visibility as object.list when a descriptor exists.
+		$vis = ($descriptor !== null) ? $objSvc->visibilityWhere($descriptor, 's') : '';
 
 		switch ($special) {
 			case 'categorie':
-				$sql = "SELECT rowid as v, label as l FROM ".$this->db->prefix()."categorie";
-				$where = array("entity IN (0,".$entity.")");
+				$sql = "SELECT s.rowid as v, s.label as l FROM ".$this->db->prefix()."categorie as s";
+				$where = array("s.entity IN (0,".$entity.")");
 				if ($linkFilter !== null && $linkFilter !== '') {
 					$typeMap = array(
 						'customer' => 2, 'product' => 0, 'supplier' => 1, 'member' => 3,
 						'contact' => 4, 'project' => 6, 'user' => 7, 'warehouse' => 9,
 					);
 					if (isset($typeMap[$linkFilter])) {
-						$where[] = "type = ".(int) $typeMap[$linkFilter];
+						$where[] = "s.type = ".(int) $typeMap[$linkFilter];
 					} elseif (is_numeric($linkFilter)) {
-						$where[] = "type = ".(int) $linkFilter;
+						$where[] = "s.type = ".(int) $linkFilter;
 					}
 				}
 				if ($like) {
-					$where[] = "label LIKE ".$like;
+					$where[] = "s.label LIKE ".$like;
 				}
-				$sql .= " WHERE ".implode(' AND ', $where)." ORDER BY label ASC".$this->db->plimit($limit);
+				$sql .= " WHERE ".implode(' AND ', $where)." ORDER BY s.label ASC".$this->db->plimit($limit);
 				break;
 
 			case 'user':
-				$sql = "SELECT rowid as v, CONCAT(COALESCE(firstname,''),' ',COALESCE(lastname,'')) as l";
-				$sql .= " FROM ".$this->db->prefix()."user WHERE statut = 1 AND entity IN (0,".$entity.")";
+				// Users are shared across entities (entity 0) — same scope as UserService lists.
+				$sql = "SELECT s.rowid as v, CONCAT(COALESCE(s.firstname,''),' ',COALESCE(s.lastname,'')) as l";
+				$sql .= " FROM ".$this->db->prefix()."user as s WHERE s.statut = 1 AND s.entity IN (0,".$entity.")";
 				if ($like) {
-					$sql .= " AND (login LIKE ".$like." OR firstname LIKE ".$like." OR lastname LIKE ".$like.")";
+					$sql .= " AND (s.login LIKE ".$like." OR s.firstname LIKE ".$like." OR s.lastname LIKE ".$like.")";
 				}
-				$sql .= " ORDER BY lastname, firstname ASC".$this->db->plimit($limit);
+				$sql .= " ORDER BY s.lastname, s.firstname ASC".$this->db->plimit($limit);
 				break;
 
 			case 'bank_account':
-				$sql = "SELECT rowid as v, label as l FROM ".$this->db->prefix()."bank_account";
-				$sql .= " WHERE entity IN (0,".$entity.") AND clos = 0";
+				$sql = "SELECT s.rowid as v, s.label as l FROM ".$this->db->prefix()."bank_account as s";
+				$sql .= " WHERE s.clos = 0".$vis;
 				if ($like) {
-					$sql .= " AND (label LIKE ".$like." OR number LIKE ".$like.")";
+					$sql .= " AND (s.label LIKE ".$like." OR s.number LIKE ".$like.")";
 				}
-				$sql .= " ORDER BY label ASC".$this->db->plimit($limit);
+				$sql .= " ORDER BY s.label ASC".$this->db->plimit($limit);
 				break;
 
 			case 'entrepot':
-				$sql = "SELECT rowid as v, ref as l FROM ".$this->db->prefix()."entrepot";
-				$sql .= " WHERE entity IN (0,".$entity.") AND statut = 1";
+				$sql = "SELECT s.rowid as v, s.ref as l FROM ".$this->db->prefix()."entrepot as s";
+				$sql .= " WHERE s.statut = 1".$vis;
 				if ($like) {
-					$sql .= " AND (ref LIKE ".$like." OR lieu LIKE ".$like.")";
+					$sql .= " AND (s.ref LIKE ".$like." OR s.lieu LIKE ".$like.")";
 				}
-				$sql .= " ORDER BY ref ASC".$this->db->plimit($limit);
+				$sql .= " ORDER BY s.ref ASC".$this->db->plimit($limit);
 				break;
 
 			case 'societe':
-				$sql = "SELECT rowid as v, nom as l FROM ".$this->db->prefix()."societe";
-				$sql .= " WHERE entity IN (0,".$entity.") AND status = 1";
+				$sql = "SELECT s.rowid as v, s.nom as l FROM ".$this->db->prefix()."societe as s";
+				$sql .= " WHERE s.status = 1".$vis;
 				if ($like) {
-					$sql .= " AND (nom LIKE ".$like." OR name_alias LIKE ".$like." OR code_client LIKE ".$like.")";
+					$sql .= " AND (s.nom LIKE ".$like." OR s.name_alias LIKE ".$like." OR s.code_client LIKE ".$like.")";
 				}
-				$sql .= " ORDER BY nom ASC".$this->db->plimit($limit);
+				$sql .= " ORDER BY s.nom ASC".$this->db->plimit($limit);
 				break;
 
 			case 'product':
-				$sql = "SELECT rowid as v, CONCAT(ref,' — ',label) as l FROM ".$this->db->prefix()."product";
-				$sql .= " WHERE entity IN (0,".$entity.") AND tosell = 1";
+				$sql = "SELECT s.rowid as v, CONCAT(s.ref,' — ',s.label) as l FROM ".$this->db->prefix()."product as s";
+				$sql .= " WHERE s.tosell = 1".$vis;
 				if ($like) {
-					$sql .= " AND (ref LIKE ".$like." OR label LIKE ".$like.")";
+					$sql .= " AND (s.ref LIKE ".$like." OR s.label LIKE ".$like.")";
 				}
-				$sql .= " ORDER BY ref ASC".$this->db->plimit($limit);
+				$sql .= " ORDER BY s.ref ASC".$this->db->plimit($limit);
 				break;
 
 			case 'project':
-				$sql = "SELECT rowid as v, CONCAT(ref,' — ',title) as l FROM ".$this->db->prefix()."projet";
-				$sql .= " WHERE entity IN (0,".$entity.")";
+				$sql = "SELECT s.rowid as v, CONCAT(s.ref,' — ',s.title) as l FROM ".$this->db->prefix()."projet as s";
+				$sql .= " WHERE 1 = 1".$vis;
 				if ($like) {
-					$sql .= " AND (ref LIKE ".$like." OR title LIKE ".$like.")";
+					$sql .= " AND (s.ref LIKE ".$like." OR s.title LIKE ".$like.")";
 				}
-				$sql .= " ORDER BY ref ASC".$this->db->plimit($limit);
+				$sql .= " ORDER BY s.ref ASC".$this->db->plimit($limit);
 				break;
 
 			case 'contact':
-				$sql = "SELECT rowid as v, CONCAT(COALESCE(lastname,''),' ',COALESCE(firstname,'')) as l";
-				$sql .= " FROM ".$this->db->prefix()."socpeople WHERE entity IN (0,".$entity.") AND statut = 1";
+				$sql = "SELECT s.rowid as v, CONCAT(COALESCE(s.lastname,''),' ',COALESCE(s.firstname,'')) as l";
+				$sql .= " FROM ".$this->db->prefix()."socpeople as s WHERE s.statut = 1".$vis;
 				if ($like) {
-					$sql .= " AND (lastname LIKE ".$like." OR firstname LIKE ".$like." OR email LIKE ".$like.")";
+					$sql .= " AND (s.lastname LIKE ".$like." OR s.firstname LIKE ".$like." OR s.email LIKE ".$like.")";
 				}
-				$sql .= " ORDER BY lastname, firstname ASC".$this->db->plimit($limit);
+				$sql .= " ORDER BY s.lastname, s.firstname ASC".$this->db->plimit($limit);
 				break;
 
 			default:

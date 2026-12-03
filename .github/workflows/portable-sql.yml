@@ -1,0 +1,32 @@
+# Fail if MySQL-only SQL patterns reappear in module PHP (code-review R4).
+name: Portable SQL guard
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'dolinovadolibarr/**/*.php'
+      - '.github/workflows/portable-sql.yml'
+  pull_request:
+    paths:
+      - 'dolinovadolibarr/**/*.php'
+      - '.github/workflows/portable-sql.yml'
+
+jobs:
+  ban-mysql-only:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ban SHOW TABLES / SHOW COLUMNS / INSERT IGNORE
+        run: |
+          set -euo pipefail
+          # Runtime module PHP only (fixtures may seed with INSERT IGNORE). Ignore doc comments.
+          hits=$(grep -RInE 'SHOW[[:space:]]+TABLES|SHOW[[:space:]]+COLUMNS|INSERT[[:space:]]+IGNORE' dolinovadolibarr \
+            --include='*.php' --exclude-dir=test || true)
+          hits=$(printf '%s\n' "$hits" | grep -vE ':[0-9]+:[[:space:]]*\*|:[0-9]+:[[:space:]]*//' || true)
+          if [ -n "$hits" ]; then
+            echo "$hits"
+            echo "::error::MySQL-only SQL found in dolinovadolibarr (use dolinova_table_exists / dolinova_table_columns)"
+            exit 1
+          fi
+          echo "OK — no MySQL-only SHOW/INSERT IGNORE in module PHP"

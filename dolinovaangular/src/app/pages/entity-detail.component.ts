@@ -26,7 +26,6 @@ import { OutboxService } from '../core/outbox.service';
 import { SyncService } from '../core/sync.service';
 import { isLocalId } from '../core/util';
 import { I18nService, TranslatePipe } from '../i18n/i18n.service';
-import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { ConfirmDialogComponent } from '../ui/confirm-dialog.component';
 import { EntityFormComponent } from '../ui/entity-form.component';
 import { RelatedContactsComponent } from '../ui/related-contacts.component';
@@ -75,7 +74,6 @@ export class EntityDetailComponent {
   private readonly dialog = inject(MatDialog);
   private readonly snack = inject(MatSnackBar);
   private readonly i18n = inject(I18nService);
-  private readonly sanitizer = inject(DomSanitizer);
 
   /** Reactive: `:element/:id` reuses this component across societe ↔ product ↔ contact. */
   private readonly params = toSignal(this.route.paramMap, { initialValue: this.route.snapshot.paramMap });
@@ -323,10 +321,6 @@ export class EntityDetailComponent {
       sections.push({ key: g.key, label: g.label, icon: g.icon, rows });
     }
     this.viewSections.set(sections);
-  }
-
-  safeHtml(html: string): SafeHtml {
-    return this.sanitizer.bypassSecurityTrustHtml(html);
   }
 
   startEdit(): void {

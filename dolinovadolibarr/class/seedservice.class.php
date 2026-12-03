@@ -16,6 +16,8 @@
  * A JSON registry is also stored in const DOLINOVA_DEMO_SEED for reliable purge.
  */
 
+dol_include_once('/dolinova/lib/dolinova.lib.php');
+
 /**
  * Creates and removes a reversible demo dataset.
  */
@@ -23,6 +25,8 @@ class DoliNovaSeedService
 {
 	const IMPORT_KEY = 'DOLINOVA_DEMO';
 	const CONST_NAME = 'DOLINOVA_DEMO_SEED';
+	/** Explicit opt-in const — seed refused unless set to 1 (never on by default). */
+	const ALLOWED_CONST = 'DOLINOVA_DEMO_SEED_ALLOWED';
 	const MARKER = '[DoliNova Demo]';
 
 	/** @var DoliDB */
@@ -47,6 +51,16 @@ class DoliNovaSeedService
 	/**
 	 * @return array{present:bool,counts:array<string,int>,total:int,createdAt:?string}
 	 */
+	/**
+	 * Whether the admin opted in to demo seeding on this entity.
+	 *
+	 * @return bool
+	 */
+	public function isAllowed()
+	{
+		return getDolGlobalInt(self::ALLOWED_CONST, 0) === 1;
+	}
+
 	public function status()
 	{
 		$reg = $this->loadRegistry();
@@ -62,6 +76,7 @@ class DoliNovaSeedService
 			}
 		}
 		return array(
+			'allowed' => $this->isAllowed(),
 			'present' => $total > 0,
 			'counts' => $counts,
 			'total' => $total,
@@ -71,6 +86,7 @@ class DoliNovaSeedService
 
 	/**
 	 * Create demo data (idempotent: purges previous demo first).
+	 * Documents (invoices, orders…) stay in draft — never validated.
 	 *
 	 * @return array{success:bool,message:string,counts:array<string,int>,total:int,errors:string[]}
 	 */
@@ -79,6 +95,16 @@ class DoliNovaSeedService
 		global $conf;
 
 		require_once DOL_DOCUMENT_ROOT.'/core/lib/admin.lib.php';
+
+		if (!$this->isAllowed()) {
+			return array(
+				'success' => false,
+				'message' => 'DEMO_SEED_NOT_ALLOWED',
+				'counts' => array(),
+				'total' => 0,
+				'errors' => array('Set constant '.self::ALLOWED_CONST.'=1 to enable demo seeding'),
+			);
+		}
 
 		$this->purge(false);
 
@@ -572,6 +598,7 @@ class DoliNovaSeedService
 		$o->type = Facture::TYPE_STANDARD;
 		$o->note_private = self::MARKER;
 		$this->tag($o);
+		// Draft only — never call validate() / valid() on demo invoices (legal numbering).
 		$r = $o->create($this->user);
 		if ($r <= 0) {
 			$errors[] = 'facture:'.($o->error ?: 'create failed');
@@ -981,11 +1008,10 @@ class DoliNovaSeedService
 
 		$n = 0;
 		foreach ($order as $table) {
-			$full = $this->db->prefix().$table;
-			$check = $this->db->query("SHOW COLUMNS FROM ".$full." LIKE 'import_key'");
-			if (!$check || $this->db->num_rows($check) === 0) {
+			if (!dolinova_table_has_column($this->db, $table, 'import_key')) {
 				continue;
 			}
+			$full = $this->db->prefix().$table;
 			$res = $this->db->query("SELECT rowid FROM ".$full." WHERE import_key = '".$this->db->escape(self::IMPORT_KEY)."'");
 			if (!$res) {
 				continue;
@@ -1000,11 +1026,10 @@ class DoliNovaSeedService
 
 		// Last resort raw DELETE (may still fail on FK — logged as soft errors)
 		foreach ($order as $table) {
-			$full = $this->db->prefix().$table;
-			$check = $this->db->query("SHOW COLUMNS FROM ".$full." LIKE 'import_key'");
-			if (!$check || $this->db->num_rows($check) === 0) {
+			if (!dolinova_table_has_column($this->db, $table, 'import_key')) {
 				continue;
 			}
+			$full = $this->db->prefix().$table;
 			$sql = "DELETE FROM ".$full." WHERE import_key = '".$this->db->escape(self::IMPORT_KEY)."'";
 			$res = $this->db->query($sql);
 			if ($res) {

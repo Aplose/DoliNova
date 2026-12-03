@@ -177,6 +177,9 @@ if ($action === 'run-demo-seed') {
 	}
 	dol_include_once('/dolinova/class/seedservice.class.php');
 	$svc = new DoliNovaSeedService($db, $user, $langs);
+	if (!$svc->isAllowed()) {
+		dolinova_json_exit(array('success' => false, 'error' => 'DEMO_SEED_NOT_ALLOWED', 'message' => 'DEMO_SEED_NOT_ALLOWED'), 403);
+	}
 	$result = $svc->seed();
 	dolinova_json_exit(array('success' => !empty($result['success'])) + $result, !empty($result['success']) ? 200 : 500);
 }
