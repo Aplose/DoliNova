@@ -1,5 +1,6 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
+import { bootEntityId } from './config';
 import { AppDb, OutboxOp, StoredObject } from './db';
 import { GatewayService, GatewayTransportError } from './gateway.service';
 import {
@@ -177,6 +178,16 @@ export class SyncService {
   /** Pushes a batch (≤ 50) of outbox operations already marked `sending`. */
   async push(batch: OutboxOp[]): Promise<PushOutcome> {
     const outcome: PushOutcome = { transportFailed: false, halted: false, done: 0 };
+    const boot = bootEntityId();
+    // This Dexie DB is scoped to the boot entity: force the stamp on every op (N1/N2).
+    if (boot !== undefined) {
+      for (const o of batch) {
+        if (o.entity !== boot) {
+          o.entity = boot;
+          await this.setOp(o.opId, { entity: boot });
+        }
+      }
+    }
     let env: Envelope<SyncPushResult>;
     try {
       env = await this.gateway.call<SyncPushResult>({
@@ -187,7 +198,7 @@ export class SyncService {
             seq: o.seq,
             action: o.action,
             element: o.element,
-            entity: o.entity,
+            entity: o.entity ?? boot,
             localId: o.localId,
             params: o.params,
             dependsOn: o.dependsOn,
@@ -205,7 +216,11 @@ export class SyncService {
 
     if (!env.ok || !env.data) {
       const codes = env.errors.map((e) => e.code);
-      if (codes.some((c) => ['SESSION_EXPIRED', 'CLIENT_OUTDATED', 'DEVICE_REVOKED', 'DEVICE_UNKNOWN', 'RATE_LIMITED'].includes(c))) {
+      if (codes.includes('ENTITY_MISMATCH')) {
+        // Stop retrying — a pending release + reload looped forever. Gateway reloads once (N2).
+        outcome.halted = true;
+        await this.failBatch(batch, env.errors[0]);
+      } else if (codes.some((c) => ['SESSION_EXPIRED', 'CLIENT_OUTDATED', 'DEVICE_REVOKED', 'DEVICE_UNKNOWN', 'RATE_LIMITED'].includes(c))) {
         outcome.halted = true;
         await this.releaseBatch(batch, false);
       } else if (codes.includes('INTERNAL_ERROR') || codes.includes('DOLIBARR_ERROR')) {
@@ -300,6 +315,14 @@ export class SyncService {
           );
         } else if (err.code === 'DEPENDENCY_PENDING') {
           await this.setOp(op.opId, { status: 'pending', nextAttemptAt: Date.now() + backoffMs(op.attempts) });
+        } else if (err.code === 'ENTITY_MISMATCH') {
+          // Do not auto-reload/retry here — that looped with applyContractCodes + outbox heal.
+          const boot = bootEntityId();
+          await this.setOp(op.opId, {
+            entity: boot ?? op.entity,
+            status: 'error',
+            lastError: err,
+          });
         } else {
           await this.setOp(op.opId, { status: 'error', lastError: err });
         }

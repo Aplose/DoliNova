@@ -66,6 +66,20 @@
                 <dd>
                   @if (r.html && r.value) {
                     <div class="dn-html-view" [innerHTML]="r.value"></div>
+                  } @else if (r.refs?.length) {
+                    @for (ref of r.refs; track ref.commands.join('/'); let last = $last) {
+                      <a class="dn-ref-link" [routerLink]="ref.commands">{{ ref.label }}</a>
+                      @if (!last) {
+                        <span>, </span>
+                      }
+                    }
+                  } @else if (r.href && r.value) {
+                    <a
+                      class="dn-ref-link"
+                      [href]="r.href"
+                      [attr.target]="r.hrefBlank ? '_blank' : null"
+                      [attr.rel]="r.hrefBlank ? 'noopener noreferrer' : null"
+                    >{{ r.value }}</a>
                   } @else {
                     {{ r.value || ('common.none' | t) }}
                   }

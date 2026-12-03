@@ -22,6 +22,8 @@ import { LinkOptionsService } from '../core/link-options.service';
 import { MetaService } from '../core/meta.service';
 import { Schema } from '../core/models';
 import { ObjectDataService } from '../core/object-data.service';
+import { contactHref, contactHrefKindOf } from '../core/contact-href';
+import { ObjectRefLink, resolveObjectRefs } from '../core/object-nav';
 import { OutboxService } from '../core/outbox.service';
 import { SyncService } from '../core/sync.service';
 import { isLocalId } from '../core/util';
@@ -36,6 +38,12 @@ interface ViewRow {
   value: string;
   wide: boolean;
   html?: boolean;
+  /** Navigable object refs (tiers, contact, user, product…) rendered as router links. */
+  refs?: ObjectRefLink[];
+  /** External contact link (mailto: / tel: / https://). */
+  href?: string;
+  /** Open href in a new tab (urls only). */
+  hrefBlank?: boolean;
 }
 interface ViewSection {
   key: string;
@@ -281,6 +289,9 @@ export class EntityDetailComponent {
         const w = widgetOf(f);
         let value = '';
         let html = false;
+        let refs: ObjectRefLink[] = [];
+        let href: string | undefined;
+        let hrefBlank = false;
         if (isAutoCode(f.key, raw)) {
           value = this.i18n.t('obj.autoCode');
         } else if (raw === null || raw === undefined || raw === '' || (Array.isArray(raw) && raw.length === 0)) {
@@ -292,8 +303,10 @@ export class EntityDetailComponent {
           value = raw
             .map((v) => f.options!.find((o) => String(o.value) === String(v))?.label ?? String(v))
             .join(', ');
-        } else if (Array.isArray(raw) && f.linkElement) {
-          value = await this.links.labels(f.linkElement, raw, f.linkFilter);
+        } else if (f.linkElement && (Array.isArray(raw) || w === 'autocomplete' || w === 'multiselect' || f.type === 'link')) {
+          const resolved = await resolveObjectRefs(this.links, f.linkElement, raw, f.linkFilter);
+          value = resolved.value;
+          refs = resolved.refs;
         } else if (f.options?.length) {
           if (Array.isArray(raw)) {
             value = raw
@@ -302,20 +315,27 @@ export class EntityDetailComponent {
           } else {
             value = f.options.find((o) => String(o.value) === String(raw))?.label ?? String(raw);
           }
-        } else if ((w === 'autocomplete' || w === 'multiselect' || f.type === 'link') && f.linkElement) {
-          value = Array.isArray(raw)
-            ? await this.links.labels(f.linkElement, raw, f.linkFilter)
-            : await this.links.label(f.linkElement, raw, f.linkFilter);
         } else if (w === 'checkbox') {
           value = this.i18n.t(raw ? 'common.yes' : 'common.no');
         } else {
           value = String(raw);
+          const kind = contactHrefKindOf(w, f.type, f.key);
+          if (kind) {
+            const h = contactHref(kind, raw);
+            if (h) {
+              href = h;
+              hrefBlank = kind === 'url';
+            }
+          }
         }
         rows.push({
           label: f.label,
           value,
           wide: w === 'textarea' || w === 'html' || html,
           html,
+          refs: refs.length ? refs : undefined,
+          href,
+          hrefBlank,
         });
       }
       sections.push({ key: g.key, label: g.label, icon: g.icon, rows });

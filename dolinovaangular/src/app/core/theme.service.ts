@@ -35,8 +35,20 @@ export class ThemeService {
     }
     this.theme.set(theme);
     localStorage.setItem(STORAGE_KEY, theme);
-    document.documentElement.setAttribute('data-dn-theme', theme);
-    document.documentElement.style.colorScheme = theme === 'nuit' ? 'dark' : 'light';
+    const root = document.documentElement;
+    root.setAttribute('data-dn-theme', theme);
+    // Drives Material M3 `light-dark()` system tokens (must not be forced light on body).
+    root.style.colorScheme = theme === 'nuit' ? 'dark' : 'light';
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) {
+      const surface =
+        theme === 'nuit'
+          ? '#121316'
+          : theme === 'contraste'
+            ? '#ffffff'
+            : this.primaryColor();
+      meta.setAttribute('content', surface);
+    }
   }
 
   cycle(): void {

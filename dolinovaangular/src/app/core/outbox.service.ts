@@ -2,7 +2,7 @@ import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core'
 import { toSignal } from '@angular/core/rxjs-interop';
 import { liveQuery } from 'dexie';
 import { from } from 'rxjs';
-import { runtimeConfig } from './config';
+import { bootEntityId } from './config';
 import { AppDb, OutboxOp, StoredObject } from './db';
 import { ConnectivityService } from './connectivity.service';
 import { DeviceService } from './device.service';
@@ -49,6 +49,25 @@ export class OutboxService {
   async init(): Promise<void> {
     // Operations left `sending` by a closed tab are sent again (same opId => no duplicate, CA-23/24).
     await this.db.outbox.where('status').equals('sending').modify({ status: 'pending', nextAttemptAt: 0 });
+
+    // Restamp ops that still carry another entity; only then re-queue ENTITY_MISMATCH.
+    // If the stamp already matches boot, leave the error (retrying would loop forever).
+    const boot = bootEntityId();
+    if (boot !== undefined) {
+      await this.db.outbox.toCollection().modify((op) => {
+        const wrongStamp = op.entity !== boot;
+        if (!wrongStamp) {
+          return;
+        }
+        op.entity = boot;
+        if (op.status === 'error' && op.lastError?.code === 'ENTITY_MISMATCH') {
+          op.status = 'pending';
+          op.attempts = 0;
+          op.nextAttemptAt = 0;
+          op.lastError = null;
+        }
+      });
+    }
 
     this.connectivity.onBackOnline(() => void this.flush());
     document.addEventListener('visibilitychange', () => {
@@ -164,10 +183,17 @@ export class OutboxService {
 
   /** Puts an errored/conflicted operation back in the queue. */
   async resend(opId: string): Promise<void> {
+    const boot = bootEntityId();
     await this.db.outbox
       .where('opId')
       .equals(opId)
-      .modify({ status: 'pending', attempts: 0, nextAttemptAt: 0, lastError: null });
+      .modify({
+        status: 'pending',
+        attempts: 0,
+        nextAttemptAt: 0,
+        lastError: null,
+        ...(boot !== undefined ? { entity: boot } : {}),
+      });
     void this.flush();
   }
 
@@ -431,12 +457,12 @@ export class OutboxService {
     dependsOn: string[],
     localId?: string,
   ): OutboxOp {
-    const bootEntity = runtimeConfig().entity;
+    const bootEntity = bootEntityId();
     return {
       opId: uuidv7(),
       action,
       element,
-      entity: bootEntity && bootEntity > 0 ? bootEntity : undefined,
+      entity: bootEntity,
       localId,
       params,
       dependsOn,

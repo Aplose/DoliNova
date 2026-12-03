@@ -80,6 +80,7 @@ export interface WhoAmI {
   superAdmin?: boolean;
   entityAdmin?: boolean;
   canManageEntities?: boolean;
+  canImportEntities?: boolean;
   canManageModules?: boolean;
   canManageUsers?: boolean;
   canManageGroups?: boolean;

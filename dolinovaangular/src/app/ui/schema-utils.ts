@@ -85,9 +85,28 @@ export function widgetOf(f: SchemaField): string {
       return 'date';
     case 'link':
       return 'autocomplete';
+    case 'email':
+    case 'mail':
+      return 'email';
+    case 'url':
+      return 'url';
+    case 'phone':
+      return 'phone';
     default:
-      return 'text';
+      break;
   }
+  // Heuristic when Dolibarr leaves type as varchar but the key is contact-like.
+  const key = (f.key || '').toLowerCase();
+  if (key === 'email' || key.endsWith('_email')) {
+    return 'email';
+  }
+  if (/^(phone|fax)/.test(key)) {
+    return 'phone';
+  }
+  if (key === 'url' || key === 'website' || key.endsWith('_url')) {
+    return 'url';
+  }
+  return 'text';
 }
 
 /** Visible fields grouped by section, ordered by `position`. */

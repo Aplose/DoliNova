@@ -70,6 +70,9 @@ class DoliNovaGateway
 		'entity.create' => 'EntityCreateAction',
 		'entity.update' => 'EntityUpdateAction',
 		'entity.switch' => 'EntitySwitchAction',
+		'entity.importPreview' => 'EntityImportPreviewAction',
+		'entity.importFromEntity' => 'EntityImportFromEntityAction',
+
 		'dashboard.get' => 'DashboardGetAction',
 		'dashboard.saveConfig' => 'DashboardSaveConfigAction',
 		'user.list' => 'UserListAction',

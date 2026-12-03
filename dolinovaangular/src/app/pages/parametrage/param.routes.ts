@@ -4,6 +4,7 @@ import { ParamDashboardComponent } from './param-dashboard.component';
 import { ParamDevicesComponent } from './param-devices.component';
 import { ParamEcransComponent } from './param-ecrans.component';
 import { ParamEntitiesComponent } from './param-entities.component';
+import { ParamEntityImportComponent } from './param-entity-import.component';
 import { ParamExtrafieldsComponent } from './param-extrafields.component';
 import { ParamGeneralComponent } from './param-general.component';
 import { ParamIaComponent } from './param-ia.component';
@@ -25,6 +26,7 @@ export const PARAMETRAGE_ROUTES: Routes = [
       { path: 'modules', component: ParamModulesComponent },
       { path: 'modules/:id', component: ParamModuleConfigComponent },
       { path: 'dashboard', component: ParamDashboardComponent },
+      { path: 'entities/import', component: ParamEntityImportComponent },
       { path: 'entities', component: ParamEntitiesComponent },
       { path: 'ecrans', component: ParamEcransComponent },
       { path: 'extrafields', component: ParamExtrafieldsComponent },

@@ -51,7 +51,7 @@ class modDoliNova extends DolibarrModules
 		$this->descriptionlong = 'DoliNovaDescription';
 		$this->editor_name = 'Aplose';
 		$this->editor_url = 'https://www.aplose.fr';
-		$this->version = '1.4.13';
+		$this->version = '1.4.15';
 		$this->const_name = 'MAIN_MODULE_'.strtoupper($this->name);
 		$this->picto = 'dolinova@dolinova';
 

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -8,12 +8,13 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { BootService } from '../../core/boot.service';
+import { reloadSessionShell } from '../../core/config';
 import { GatewayService } from '../../core/gateway.service';
 import { MetaService } from '../../core/meta.service';
 import { OutboxService } from '../../core/outbox.service';
 import { EntityInfo } from '../../core/models';
 import { I18nService, TranslatePipe } from '../../i18n/i18n.service';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 
 interface EntityListData {
   items: EntityInfo[];
@@ -34,11 +35,21 @@ interface EntityListData {
     MatProgressBarModule,
     MatSlideToggleModule,
     MatSnackBarModule,
+    RouterLink,
     TranslatePipe,
   ],
   template: `
     <h2>{{ 'param.entities' | t }}</h2>
     <p class="dn-hint">{{ 'param.entities.hint' | t }}</p>
+
+    @if (canImport()) {
+      <p>
+        <a mat-stroked-button routerLink="/parametrage/entities/import">
+          <mat-icon>file_download</mat-icon>
+          {{ 'param.entities.import.open' | t }}
+        </a>
+      </p>
+    }
 
     @if (loading()) {
       <mat-progress-bar mode="indeterminate" />
@@ -218,6 +229,7 @@ export class ParamEntitiesComponent {
   readonly loading = signal(true);
   readonly busy = signal(false);
   readonly canManage = signal(false);
+  readonly canImport = computed(() => !!this.gateway.whoamiData()?.canImportEntities);
   readonly multiCompany = signal(false);
   readonly editingId = signal<number | null>(null);
 
@@ -320,8 +332,7 @@ export class ParamEntitiesComponent {
         this.snack.open(env.errors?.[0]?.message || this.i18n.t('common.error'), undefined, { duration: 4500 });
         return;
       }
-      window.location.hash = '#/home';
-      window.location.reload();
+      reloadSessionShell('#/home');
     } finally {
       this.busy.set(false);
     }

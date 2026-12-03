@@ -21,8 +21,11 @@ import { I18nService, TranslatePipe } from '../../i18n/i18n.service';
         <a routerLink="/users" routerLinkActive="active">{{ 'users.title' | t }}</a>
         <a routerLink="/groups" routerLinkActive="active">{{ 'groups.title' | t }}</a>
         <a routerLink="/parametrage/dashboard" routerLinkActive="active">{{ 'param.dashboard' | t }}</a>
-        @if (canManageEntities()) {
+        @if (canManageEntities() || canImportEntities()) {
           <a routerLink="/parametrage/entities" routerLinkActive="active">{{ 'param.entities' | t }}</a>
+        }
+        @if (canImportEntities()) {
+          <a routerLink="/parametrage/entities/import" routerLinkActive="active">{{ 'param.entities.import' | t }}</a>
         }
         <a routerLink="/parametrage/ecrans" routerLinkActive="active">{{ 'param.ecrans' | t }}</a>
         <a routerLink="/parametrage/extrafields" routerLinkActive="active">{{ 'param.extrafields' | t }}</a>
@@ -90,6 +93,7 @@ export class ParamShellComponent {
   private readonly i18n = inject(I18nService);
 
   readonly canManageEntities = computed(() => !!this.gateway.whoamiData()?.canManageEntities);
+  readonly canImportEntities = computed(() => !!this.gateway.whoamiData()?.canImportEntities);
 
   readonly adminKind = computed(() => {
     const w = this.gateway.whoamiData();

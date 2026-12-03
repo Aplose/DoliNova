@@ -18,6 +18,7 @@ import { LinkOptionsService } from '../core/link-options.service';
 import { MetaService } from '../core/meta.service';
 import { Schema, SchemaOption } from '../core/models';
 import { ObjectDataService } from '../core/object-data.service';
+import { ObjectRefLink, objectCardCommands, resolveObjectRefs } from '../core/object-nav';
 import { calculPriceTotal, sumDocumentTotals } from '../core/price-calc';
 import { I18nService, TranslatePipe } from '../i18n/i18n.service';
 import { EntityFormComponent } from '../ui/entity-form.component';
@@ -106,6 +107,8 @@ export class DocumentDetailComponent {
   readonly loading = signal(true);
   readonly busy = signal(false);
   readonly header = signal<Record<string, any> | null>(null);
+  /** Clickable third party on the document header. */
+  readonly socRef = signal<ObjectRefLink | null>(null);
   readonly lines = signal<DocLine[]>([]);
   readonly totals = signal({ total_ht: 0, total_tva: 0, total_ttc: 0 });
   readonly cardSchema = signal<Schema | null>(null);
@@ -169,6 +172,7 @@ export class DocumentDetailComponent {
         this.cardSchema.set(null);
         this.formSchema.set(null);
         this.header.set(null);
+        this.socRef.set(null);
         this.lines.set([]);
         this.totals.set({ total_ht: 0, total_tva: 0, total_ttc: 0 });
         this.editingHeader.set(isNew);
@@ -230,6 +234,7 @@ export class DocumentDetailComponent {
       if (env.ok && env.data?.object) {
         this.header.set(env.data.object);
         this.formValues.set({ ...env.data.object });
+        await this.refreshSocRef(env.data.object);
       }
       const linesEnv = await this.gateway.call<LinesPayload>({
         action: 'line.list',
@@ -248,6 +253,22 @@ export class DocumentDetailComponent {
         this.loading.set(false);
       }
     }
+  }
+
+  /** Resolve the third-party label + deep-link for the document header. */
+  private async refreshSocRef(object: Record<string, any> | null): Promise<void> {
+    const socid = object?.['fk_soc'];
+    if (socid === null || socid === undefined || socid === '' || socid === 0) {
+      this.socRef.set(null);
+      return;
+    }
+    const resolved = await resolveObjectRefs(this.links, 'societe', socid);
+    this.socRef.set(resolved.refs[0] ?? null);
+  }
+
+  /** Deep-link commands for a product on a document line (or null). */
+  productCommands(fkProduct: number | null | undefined): (string | number)[] | null {
+    return objectCardCommands('product', fkProduct);
   }
 
   startEditHeader(): void {
@@ -296,7 +317,9 @@ export class DocumentDetailComponent {
         this.applyErrors(env.errors);
         return;
       }
-      this.header.set(env.data?.object ?? values);
+      const obj = env.data?.object ?? values;
+      this.header.set(obj);
+      await this.refreshSocRef(obj);
       this.editingHeader.set(false);
       this.snack.open(this.i18n.t('obj.saved'), undefined, { duration: 2500 });
     } finally {
@@ -400,6 +423,7 @@ export class DocumentDetailComponent {
       }
       if (env.data?.object) {
         this.header.set(env.data.object);
+        await this.refreshSocRef(env.data.object);
       }
       this.snack.open(this.i18n.t('doc.validated'), undefined, { duration: 2500 });
     } finally {
@@ -512,6 +536,7 @@ export class DocumentDetailComponent {
       }
       if (env.data?.object) {
         this.header.set(env.data.object);
+        await this.refreshSocRef(env.data.object);
       }
       this.snack.open(this.i18n.t('doc.paymentDone'), undefined, { duration: 2500 });
     } finally {
@@ -557,6 +582,7 @@ export class DocumentDetailComponent {
     }
     if (data.object) {
       this.header.set(data.object);
+      void this.refreshSocRef(data.object);
     }
   }
 

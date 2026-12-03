@@ -4,9 +4,11 @@
   </a>
   <div class="dn-titles">
     <h1>{{ title() }}</h1>
-    @if (!isNew() && header(); as h) {
+    @if (!isNew() && header()) {
       <div class="dn-sub">
-        <span>{{ h['fk_soc'] ? ('doc.thirdParty' | t) : '' }}</span>
+        @if (socRef(); as soc) {
+          <a class="dn-ref-link" [routerLink]="soc.commands">{{ soc.label }}</a>
+        }
         @if (!isDraft()) {
           <span class="dn-badge">{{ 'doc.validated' | t }}</span>
         }
@@ -64,6 +66,16 @@
       <mat-card-content>
         <dl class="dn-dl">
           <div class="dn-dl-row"><dt>{{ 'doc.ref' | t }}</dt><dd>{{ h['ref'] || ('common.none' | t) }}</dd></div>
+          <div class="dn-dl-row">
+            <dt>{{ 'doc.thirdParty' | t }}</dt>
+            <dd>
+              @if (socRef(); as soc) {
+                <a class="dn-ref-link" [routerLink]="soc.commands">{{ soc.label }}</a>
+              } @else {
+                {{ 'common.none' | t }}
+              }
+            </dd>
+          </div>
           <div class="dn-dl-row"><dt>{{ 'doc.amountHt' | t }}</dt><dd>{{ formatMoney(+h['total_ht'] || totals().total_ht) }}@if (totalsEstimated()) { <span class="dn-est">{{ 'doc.estimated' | t }}</span> }</dd></div>
           <div class="dn-dl-row"><dt>{{ 'doc.amountTtc' | t }}</dt><dd>{{ formatMoney(+h['total_ttc'] || totals().total_ttc) }}@if (totalsEstimated()) { <span class="dn-est">{{ 'doc.estimated' | t }}</span> }</dd></div>
         </dl>
@@ -81,7 +93,13 @@
           <ng-container matColumnDef="label">
             <th mat-header-cell *matHeaderCellDef>{{ 'doc.lineLabel' | t }}</th>
             <td mat-cell *matCellDef="let row">
-              <div class="dn-line-label">{{ row.product_label || row.product_ref || row.desc }}</div>
+              @if (productCommands(row.fk_product); as cmds) {
+                <a class="dn-ref-link dn-line-label" [routerLink]="cmds">{{
+                  row.product_label || row.product_ref || row.desc
+                }}</a>
+              } @else {
+                <div class="dn-line-label">{{ row.product_label || row.product_ref || row.desc }}</div>
+              }
               @if (row.product_ref && row.product_label) {
                 <div class="dn-muted">{{ row.product_ref }}</div>
               }

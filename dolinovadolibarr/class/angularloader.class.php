@@ -90,9 +90,30 @@ class DoliNovaAngularLoader
 	}
 
 	/**
-	 * @return string URL of the Angular build directory, with trailing slash
+	 * Document base URL for the current shell.
+	 *
+	 * Must be the PHP loader itself (index.php / public/app.php), NOT app/browser/.
+	 * With <base href="…/app/browser/">, history.replaceState('#/route') resolves the fragment
+	 * against that base and rewrites the pathname to /app/browser/ — a reload then serves the
+	 * static index.html without window.__DOLINOVA__ (entity missing → ENTITY_MISMATCH).
+	 *
+	 * Asset URLs in scriptsHtml()/getStyles() are already root-absolute; CSS url() resolves
+	 * against the stylesheet URL, so the build keeps working.
+	 *
+	 * @return string
 	 */
 	public function getBaseHref()
+	{
+		if ($this->mode === 'device') {
+			return $this->moduleUrl.'/public/app.php';
+		}
+		return $this->moduleUrl.'/index.php';
+	}
+
+	/**
+	 * @return string URL of the Angular build directory, with trailing slash
+	 */
+	public function getAppBrowserUrl()
 	{
 		return $this->moduleUrl.'/app/browser/';
 	}
@@ -110,7 +131,7 @@ class DoliNovaAngularLoader
 		if ($asset[0] === '/') {
 			return $asset;
 		}
-		return $this->getBaseHref().ltrim(preg_replace('#^\./#', '', $asset), '/');
+		return $this->getAppBrowserUrl().ltrim(preg_replace('#^\./#', '', $asset), '/');
 	}
 
 	/**
@@ -184,7 +205,7 @@ class DoliNovaAngularLoader
 				if (in_array($ext, array('woff2', 'woff', 'json', 'svg', 'png', 'ico', 'webp'), true)) {
 					$rel = str_replace(DIRECTORY_SEPARATOR, '/', substr($file->getPathname(), strlen($this->angularPath) + 1));
 					if (strpos($rel, '3rdpartylicenses') === false) {
-						$urls[] = $this->getBaseHref().$rel;
+						$urls[] = $this->getAppBrowserUrl().$rel;
 					}
 				}
 			}
@@ -247,6 +268,11 @@ class DoliNovaAngularLoader
 				'themeDefault' => $themeDefault,
 			),
 		);
+		// Session mode runs inside Dolibarr chrome: never register a SW on /app/browser/ (that
+		// scope serves the static index.html without __DOLINOVA__ after entity-switch reloads).
+		if ($this->mode === 'session') {
+			$cfg['swUrl'] = false;
+		}
 		// Local database scope: never mix users or entities in one Dexie DB.
 		if (!empty($user->id)) {
 			$cfg['scope'] = 'u'.((int) $user->id).'e'.$entityId;

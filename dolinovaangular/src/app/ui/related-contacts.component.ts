@@ -3,7 +3,8 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
+import { contactHref } from '../core/contact-href';
 import { ConnectivityService } from '../core/connectivity.service';
 import { GatewayService } from '../core/gateway.service';
 import { ListRow, ObjectDataService } from '../core/object-data.service';
@@ -39,31 +40,46 @@ import { TranslatePipe } from '../i18n/i18n.service';
 
       <div class="dn-cards">
         @for (row of rows(); track row.id) {
-          <a class="dn-card-link" [routerLink]="['/contact', row.id]">
-            <mat-card appearance="outlined" class="dn-card">
-              <mat-card-header>
-                <div mat-card-avatar class="dn-avatar"><mat-icon>person</mat-icon></div>
-                <mat-card-title>{{ titleOf(row) }}</mat-card-title>
-                @if (row.data['poste']; as poste) {
-                  <mat-card-subtitle>{{ poste }}</mat-card-subtitle>
-                }
-              </mat-card-header>
-              <mat-card-content>
-                @if (row.data['email']) {
-                  <div class="dn-line"><mat-icon>mail</mat-icon> {{ row.data['email'] }}</div>
-                }
-                @if (row.data['phone'] || row.data['phone_mobile']) {
-                  <div class="dn-line">
-                    <mat-icon>call</mat-icon>
-                    {{ row.data['phone_mobile'] || row.data['phone'] }}
-                  </div>
-                }
-                @if (placeOf(row); as place) {
-                  <div class="dn-line"><mat-icon>place</mat-icon> {{ place }}</div>
-                }
-              </mat-card-content>
-            </mat-card>
-          </a>
+          <mat-card
+            appearance="outlined"
+            class="dn-card"
+            tabindex="0"
+            (click)="open(row)"
+            (keydown.enter)="open(row)"
+          >
+            <mat-card-header>
+              <div mat-card-avatar class="dn-avatar"><mat-icon>person</mat-icon></div>
+              <mat-card-title>{{ titleOf(row) }}</mat-card-title>
+              @if (row.data['poste']; as poste) {
+                <mat-card-subtitle>{{ poste }}</mat-card-subtitle>
+              }
+            </mat-card-header>
+            <mat-card-content>
+              @if (row.data['email']; as email) {
+                <div class="dn-line">
+                  <mat-icon>mail</mat-icon>
+                  @if (mailtoOf(email); as href) {
+                    <a class="dn-ref-link" [href]="href" (click)="$event.stopPropagation()">{{ email }}</a>
+                  } @else {
+                    {{ email }}
+                  }
+                </div>
+              }
+              @if (phoneOf(row); as phone) {
+                <div class="dn-line">
+                  <mat-icon>call</mat-icon>
+                  @if (telOf(phone); as href) {
+                    <a class="dn-ref-link" [href]="href" (click)="$event.stopPropagation()">{{ phone }}</a>
+                  } @else {
+                    {{ phone }}
+                  }
+                </div>
+              }
+              @if (placeOf(row); as place) {
+                <div class="dn-line"><mat-icon>place</mat-icon> {{ place }}</div>
+              }
+            </mat-card-content>
+          </mat-card>
         }
       </div>
     </section>
@@ -95,10 +111,6 @@ import { TranslatePipe } from '../i18n/i18n.service';
       grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
       gap: 10px;
     }
-    .dn-card-link {
-      text-decoration: none;
-      color: inherit;
-    }
     .dn-card {
       height: 100%;
       cursor: pointer;
@@ -127,6 +139,15 @@ import { TranslatePipe } from '../i18n/i18n.service';
         color: var(--mat-sys-on-surface-variant);
       }
     }
+    .dn-ref-link {
+      color: var(--mat-sys-primary);
+      text-decoration: none;
+      font-weight: 500;
+      &:hover,
+      &:focus-visible {
+        text-decoration: underline;
+      }
+    }
   `,
 })
 export class RelatedContactsComponent {
@@ -135,6 +156,7 @@ export class RelatedContactsComponent {
   private readonly sync = inject(SyncService);
   private readonly outbox = inject(OutboxService);
   private readonly connectivity = inject(ConnectivityService);
+  private readonly router = inject(Router);
 
   readonly socId = input.required<number | string>();
 
@@ -178,11 +200,27 @@ export class RelatedContactsComponent {
     }
   }
 
+  open(row: ListRow): void {
+    void this.router.navigate(['/contact', row.id]);
+  }
+
   titleOf(row: ListRow): string {
     return [row.data['firstname'], row.data['lastname']].filter(Boolean).join(' ') || String(row.id);
   }
 
   placeOf(row: ListRow): string {
     return [row.data['zip'], row.data['town']].filter(Boolean).join(' ');
+  }
+
+  phoneOf(row: ListRow): string {
+    return String(row.data['phone_mobile'] || row.data['phone'] || '').trim();
+  }
+
+  mailtoOf(email: string): string | null {
+    return contactHref('email', email);
+  }
+
+  telOf(phone: string): string | null {
+    return contactHref('phone', phone);
   }
 }

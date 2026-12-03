@@ -435,6 +435,10 @@ class DoliNovaEntityService
 			$_SESSION['dol_entity'] = $entityId;
 			$conf->entity = $entityId;
 			$conf->setValues($this->db);
+			$company = getDolGlobalString('MAIN_INFO_SOCIETE_NOM');
+			if ($company !== '') {
+				$_SESSION['dol_company'] = $company;
+			}
 		}
 
 		if (is_object($user)) {
@@ -663,6 +667,223 @@ class DoliNovaEntityService
 				dol_mkdir($dir);
 			}
 		}
+	}
+
+	/**
+	 * Whether llx_entity exists and can feed an import into llx_dolinova_entity.
+	 * Works for MultiCompany schema and legacy DoliNova-shaped llx_entity.
+	 *
+	 * @return bool
+	 */
+	public function canImportFromEntityTable()
+	{
+		return $this->tableExists('entity') && $this->tableExists(self::TABLE);
+	}
+
+	/**
+	 * Preview rows from llx_entity vs llx_dolinova_entity (super-admin migration screen).
+	 *
+	 * @return array{available:bool,reason:?string,multiCompany:bool,items:array<int,array>}
+	 */
+	public function previewEntityTableImport()
+	{
+		if (!$this->isSuperAdmin()) {
+			throw new DoliNovaException('FORBIDDEN', $this->langs->transnoentitiesnoconv('DoliNovaErrForbidden'));
+		}
+		$mc = isModEnabled('multicompany');
+		if (!$this->tableExists('entity')) {
+			return array('available' => false, 'reason' => 'NO_SOURCE', 'multiCompany' => $mc, 'items' => array());
+		}
+		if (!$this->tableExists(self::TABLE)) {
+			return array('available' => false, 'reason' => 'NO_TARGET', 'multiCompany' => $mc, 'items' => array());
+		}
+
+		$cols = $this->tableColumns('entity');
+		$hasVisible = in_array('visible', $cols, true);
+		$hasActive = in_array('active', $cols, true);
+		$hasDesc = in_array('description', $cols, true);
+		$hasDatec = in_array('datec', $cols, true);
+		$hasOptions = in_array('options', $cols, true);
+
+		$sql = "SELECT e.rowid, e.label";
+		$sql .= $hasDesc ? ", e.description" : ", '' as description";
+		$sql .= $hasActive ? ", e.active" : ", 1 as active";
+		$sql .= $hasVisible ? ", e.visible" : ", 1 as visible";
+		$sql .= $hasDatec ? ", e.datec" : ", NULL as datec";
+		$sql .= $hasOptions ? ", e.options" : ", NULL as options";
+		$sql .= ", d.rowid as dest_id, d.label as dest_label, d.description as dest_description, d.active as dest_active";
+		$sql .= " FROM ".$this->db->prefix()."entity as e";
+		$sql .= " LEFT JOIN ".$this->db->prefix().self::TABLE." as d ON d.rowid = e.rowid";
+		$sql .= " ORDER BY e.rowid ASC";
+		$res = $this->db->query($sql);
+		$items = array();
+		if ($res) {
+			while ($obj = $this->db->fetch_object($res)) {
+				$id = (int) $obj->rowid;
+				$visible = (int) $obj->visible;
+				$isTemplate = ($hasVisible && $visible === 2);
+				$label = (string) $obj->label;
+				$description = (string) $obj->description;
+				$active = !empty($obj->active);
+				$exists = !empty($obj->dest_id);
+				$status = 'new';
+				if ($isTemplate) {
+					$status = 'skip_template';
+				} elseif ($exists) {
+					$same =
+						$label === (string) $obj->dest_label
+						&& $description === (string) $obj->dest_description
+						&& $active === !empty($obj->dest_active);
+					$status = $same ? 'unchanged' : 'update';
+				}
+				$items[] = array(
+					'id' => $id,
+					'label' => $label,
+					'description' => $description,
+					'active' => $active,
+					'isTemplate' => $isTemplate,
+					'status' => $status,
+					'dest' => $exists ? array(
+						'label' => (string) $obj->dest_label,
+						'description' => (string) $obj->dest_description,
+						'active' => !empty($obj->dest_active),
+					) : null,
+				);
+			}
+		}
+		return array(
+			'available' => true,
+			'reason' => null,
+			'multiCompany' => $mc,
+			'items' => $items,
+		);
+	}
+
+	/**
+	 * Import selected (or all eligible) rows from llx_entity into llx_dolinova_entity.
+	 * Keeps the same rowid. Never drops llx_entity. Skips MultiCompany templates (visible=2).
+	 *
+	 * @param int[]|null $ids            null = all non-template rows
+	 * @param bool       $updateExisting update label/description/active when the row already exists
+	 * @return array{inserted:int,updated:int,skipped:int,ids:int[]}
+	 * @throws DoliNovaException
+	 */
+	public function importFromEntityTable($ids = null, $updateExisting = true)
+	{
+		if (!$this->isSuperAdmin()) {
+			throw new DoliNovaException('FORBIDDEN', $this->langs->transnoentitiesnoconv('DoliNovaErrForbidden'));
+		}
+		if (!$this->canImportFromEntityTable()) {
+			throw new DoliNovaException('NOT_FOUND', $this->langs->transnoentitiesnoconv('DoliNovaErrNotFound'));
+		}
+
+		$wanted = null;
+		if (is_array($ids)) {
+			$wanted = array();
+			foreach ($ids as $id) {
+				$id = (int) $id;
+				if ($id > 0) {
+					$wanted[$id] = true;
+				}
+			}
+		}
+
+		$cols = $this->tableColumns('entity');
+		$hasVisible = in_array('visible', $cols, true);
+		$hasActive = in_array('active', $cols, true);
+		$hasDesc = in_array('description', $cols, true);
+		$hasDatec = in_array('datec', $cols, true);
+		$hasOptions = in_array('options', $cols, true);
+
+		$sql = "SELECT e.rowid, e.label";
+		$sql .= $hasDesc ? ", e.description" : ", '' as description";
+		$sql .= $hasActive ? ", e.active" : ", 1 as active";
+		$sql .= $hasVisible ? ", e.visible" : ", 1 as visible";
+		$sql .= $hasDatec ? ", e.datec" : ", NULL as datec";
+		$sql .= $hasOptions ? ", e.options" : ", NULL as options";
+		$sql .= ", d.rowid as dest_id, d.label as dest_label, d.description as dest_description, d.active as dest_active";
+		$sql .= " FROM ".$this->db->prefix()."entity as e";
+		$sql .= " LEFT JOIN ".$this->db->prefix().self::TABLE." as d ON d.rowid = e.rowid";
+		$sql .= " ORDER BY e.rowid ASC";
+		$res = $this->db->query($sql);
+		if (!$res) {
+			throw new DoliNovaException('INTERNAL', $this->db->lasterror());
+		}
+
+		$inserted = 0;
+		$updated = 0;
+		$skipped = 0;
+		$doneIds = array();
+
+		while ($obj = $this->db->fetch_object($res)) {
+			$id = (int) $obj->rowid;
+			if ($wanted !== null && empty($wanted[$id])) {
+				continue;
+			}
+			$visible = (int) $obj->visible;
+			if ($hasVisible && $visible === 2) {
+				$skipped++;
+				continue;
+			}
+
+			$label = (string) $obj->label;
+			$description = (string) $obj->description;
+			$active = !empty($obj->active) ? 1 : 0;
+			$exists = !empty($obj->dest_id);
+
+			if ($exists) {
+				$same =
+					$label === (string) $obj->dest_label
+					&& $description === (string) $obj->dest_description
+					&& $active === (!empty($obj->dest_active) ? 1 : 0);
+				if ($same || !$updateExisting) {
+					$skipped++;
+					continue;
+				}
+				$usql = "UPDATE ".$this->db->prefix().self::TABLE." SET";
+				$usql .= " label = '".$this->db->escape($label)."',";
+				$usql .= " description = '".$this->db->escape($description)."',";
+				$usql .= " active = ".$active;
+				$usql .= " WHERE rowid = ".$id;
+				if ($this->db->query($usql)) {
+					$updated++;
+					$doneIds[] = $id;
+				} else {
+					$skipped++;
+				}
+				continue;
+			}
+
+			$datecSql = !empty($obj->datec) ? "'".$this->db->escape($obj->datec)."'" : "'".$this->db->idate(dol_now())."'";
+			$optionsSql = isset($obj->options) && $obj->options !== null && $obj->options !== ''
+				? "'".$this->db->escape((string) $obj->options)."'"
+				: 'NULL';
+
+			$isql = "INSERT INTO ".$this->db->prefix().self::TABLE." (rowid, label, description, datec, active, options)";
+			$isql .= " VALUES (".$id.",";
+			$isql .= " '".$this->db->escape($label)."',";
+			$isql .= " '".$this->db->escape($description)."',";
+			$isql .= " ".$datecSql.",";
+			$isql .= " ".$active.",";
+			$isql .= " ".$optionsSql.")";
+			if ($this->db->query($isql)) {
+				$inserted++;
+				$doneIds[] = $id;
+				if ($id > 1) {
+					$this->ensureAccessForEntity($id, 1);
+					$this->ensureDirectories($id);
+				}
+			} else {
+				$skipped++;
+			}
+		}
+
+		return array(
+			'inserted' => $inserted,
+			'updated' => $updated,
+			'skipped' => $skipped,
+			'ids' => $doneIds,
+		);
 	}
 
 	/**

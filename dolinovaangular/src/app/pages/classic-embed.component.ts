@@ -63,7 +63,7 @@ import { TranslatePipe } from '../i18n/i18n.service';
       width: 100%;
       border: 0;
       border-radius: 8px;
-      background: #fff;
+      background: var(--mat-sys-surface);
     }
   `,
 })

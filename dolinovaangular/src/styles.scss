@@ -3,10 +3,11 @@
 
 html {
   height: 100%;
-  // Material 3 theme (single light theme in lot 0).
+  // Dual light/dark system tokens via CSS `color-scheme` + `light-dark()`.
   @include mat.theme(
     (
       color: (
+        theme-type: color-scheme,
         primary: mat.$azure-palette,
         tertiary: mat.$blue-palette,
       ),
@@ -14,10 +15,12 @@ html {
       density: 0,
     )
   );
+  color-scheme: light;
 }
 
 body {
-  color-scheme: light;
+  // Inherit from html — do NOT force `light` here or night mode keeps light containers.
+  color-scheme: inherit;
   background-color: var(--mat-sys-surface);
   color: var(--mat-sys-on-surface);
   font: var(--mat-sys-body-medium);
@@ -26,31 +29,42 @@ body {
   scrollbar-gutter: stable;
 }
 
-/* Theme overlays (Nova = Material default; Nuit / Contraste tweak surfaces). */
-html[data-dn-theme='nuit'] {
-  color-scheme: dark;
-  --mat-sys-surface: #12141a;
-  --mat-sys-on-surface: #e8eaed;
-  --mat-sys-on-surface-variant: #b0b3b8;
-  --mat-sys-primary: var(--dn-brand-primary, #90caf9);
-  --mat-sys-secondary-container: #1e3a5f;
-  body {
-    background-color: #12141a;
-    color: #e8eaed;
-  }
+/* Nova = Material light (default color-scheme). */
+html[data-dn-theme='nova'] {
+  color-scheme: light;
 }
 
+/*
+ * Nuit = Material dark system tokens (full mat-sys-* set via light-dark()).
+ * Do not force brand primary here: entity brand colors are often dark (#1565c0)
+ * and would clash with M3 dark --mat-sys-on-primary (illegible filled buttons).
+ */
+html[data-dn-theme='nuit'] {
+  color-scheme: dark;
+}
+
+/* Contraste = forced light + high-contrast surfaces/ink. */
 html[data-dn-theme='contraste'] {
+  color-scheme: light;
   --mat-sys-surface: #ffffff;
+  --mat-sys-surface-dim: #ffffff;
+  --mat-sys-surface-bright: #ffffff;
+  --mat-sys-surface-container: #ffffff;
+  --mat-sys-surface-container-low: #ffffff;
+  --mat-sys-surface-container-lowest: #ffffff;
+  --mat-sys-surface-container-high: #f2f2f2;
+  --mat-sys-surface-container-highest: #e8e8e8;
   --mat-sys-on-surface: #000000;
   --mat-sys-on-surface-variant: #111111;
   --mat-sys-primary: #000000;
   --mat-sys-on-primary: #ffffff;
+  --mat-sys-secondary: #000000;
+  --mat-sys-on-secondary: #ffffff;
   --mat-sys-outline: #000000;
-  body {
-    background-color: #ffffff;
-    color: #000000;
-  }
+  --mat-sys-outline-variant: #333333;
+  --mat-sys-inverse-surface: #000000;
+  --mat-sys-inverse-on-surface: #ffffff;
+
   a,
   button {
     outline-offset: 2px;

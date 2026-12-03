@@ -58,7 +58,35 @@ class DoliNovaDescriptorManager
 		$this->user = $user;
 		$this->langs = $langs;
 		$this->compat = dolinova_compat();
-		$this->langs->loadLangs(array('main', 'companies', 'dolinova@dolinova'));
+		// Broad baseline so $object->fields[*]['label'] lang keys resolve (Country, BankAccount…).
+		$this->langs->loadLangs(array(
+			'main', 'other', 'companies', 'products', 'stocks', 'banks', 'bills', 'orders', 'propal',
+			'sendings', 'projects', 'categories', 'users', 'dict', 'multicurrency', 'dolinova@dolinova',
+		));
+	}
+
+	/**
+	 * Load lang files declared by the descriptor (plus baseline).
+	 * Dolibarr stores field captions as translation keys in `$object->fields[$key]['label']`
+	 * (see CommonObject::$fields), resolved via htdocs/langs/<locale>/*.lang.
+	 *
+	 * @param array $descriptor Descriptor
+	 * @return void
+	 */
+	protected function loadDescriptorLangs(array $descriptor)
+	{
+		$files = array(
+			'main', 'other', 'companies', 'products', 'stocks', 'banks', 'bills', 'orders', 'propal',
+			'sendings', 'projects', 'categories', 'users', 'dict', 'multicurrency', 'dolinova@dolinova',
+		);
+		if (!empty($descriptor['langs']) && is_array($descriptor['langs'])) {
+			foreach ($descriptor['langs'] as $file) {
+				if (is_string($file) && $file !== '') {
+					$files[] = $file;
+				}
+			}
+		}
+		$this->langs->loadLangs(array_values(array_unique($files)));
 	}
 
 	/**
@@ -285,6 +313,8 @@ class DoliNovaDescriptorManager
 	{
 		global $conf, $mysoc;
 
+		$this->loadDescriptorLangs($descriptor);
+
 		$coreFields = $object ? $this->compat->getFields($object) : array();
 		$descFields = isset($descriptor['fields']) && is_array($descriptor['fields']) ? $descriptor['fields'] : array();
 		$labelsMap = isset($descriptor['labels']) && is_array($descriptor['labels']) ? $descriptor['labels'] : array();
@@ -420,9 +450,9 @@ class DoliNovaDescriptorManager
 				$type = 'boolean';
 			}
 
-			// Label (country-aware professional ids stay dynamic)
+			// Label: Dolibarr `$fields[$key]['label']` is a langs key (multilingual).
 			$labelKey = isset($desc['label']) ? $desc['label'] : (isset($core['label']) ? $core['label'] : $key);
-			$label = $this->resolveFieldLabel($labelKey, $labelsMap);
+			$label = $this->resolveFieldLabel($labelKey, $labelsMap, $key);
 
 			// Required: explicit descriptor wins (Lot 4 needs to soften spurious notnull on create forms).
 			if (array_key_exists('required', $desc)) {
@@ -840,17 +870,23 @@ class DoliNovaDescriptorManager
 	}
 
 	/**
-	 * Translate a field label, including country-specific professional ids.
+	 * Translate a field label from Dolibarr lang keys (never keep technical "Fk …" captions).
 	 *
-	 * @param string $labelKey  Translation key
-	 * @param array  $labelsMap Descriptor labels map
+	 * Source of truth: `$object->fields[$key]['label']` → `htdocs/langs/<locale>/*.lang`.
+	 * Some core `$fields` entries still ship raw labels like "Fk pays"; we then try standard
+	 * aliases / StudlyCase of the column so new fields keep working without a descriptor tweak.
+	 *
+	 * @param string      $labelKey  Translation key from descriptor or CommonObject::$fields
+	 * @param array       $labelsMap Descriptor labels map
+	 * @param string|null $fieldKey  Physical / virtual field key (fk_soc, email, …)
 	 * @return string
 	 */
-	protected function resolveFieldLabel($labelKey, array $labelsMap)
+	protected function resolveFieldLabel($labelKey, array $labelsMap, $fieldKey = null)
 	{
 		global $mysoc;
 
 		$labelKey = (string) $labelKey;
+		$fieldKey = $fieldKey !== null ? (string) $fieldKey : null;
 		$profId = null;
 		if (isset($labelsMap[$labelKey]) && is_string($labelsMap[$labelKey]) && preg_match('/^@profid(\d+)$/i', $labelsMap[$labelKey], $m)) {
 			$profId = (int) $m[1];
@@ -860,7 +896,178 @@ class DoliNovaDescriptorManager
 		if ($profId !== null && is_object($mysoc) && !empty($mysoc->country_code)) {
 			return $this->langs->transcountrynoentities('ProfId'.$profId, $mysoc->country_code);
 		}
-		return $this->tr($labelKey);
+
+		$best = null;
+		$bestScore = -1;
+		foreach ($this->fieldLabelCandidates($fieldKey, $labelKey) as $candidate) {
+			$translated = $this->langs->transnoentitiesnoconv($candidate);
+			$score = $this->fieldLabelScore($candidate, $translated, $fieldKey);
+			if ($score > $bestScore) {
+				$bestScore = $score;
+				$best = $translated;
+			}
+		}
+		if ($best !== null && $bestScore >= 0) {
+			return $best;
+		}
+		// Last resort: never show "Fk …" / fk_* to end users.
+		if ($fieldKey !== null && $fieldKey !== '') {
+			return $this->humanizeFieldKey($fieldKey);
+		}
+		return $this->humanizeFieldKey($labelKey !== '' ? $labelKey : 'Field');
+	}
+
+	/**
+	 * Candidate lang keys for a field, ordered roughly by preference.
+	 *
+	 * @param string|null $fieldKey
+	 * @param string      $labelKey
+	 * @return string[]
+	 */
+	protected function fieldLabelCandidates($fieldKey, $labelKey)
+	{
+		$out = array();
+		$add = function ($key) use (&$out) {
+			$key = (string) $key;
+			if ($key === '' || in_array($key, $out, true)) {
+				return;
+			}
+			// Skip obvious technical leftovers as primary-looking keys still tried last via score.
+			$out[] = $key;
+		};
+
+		$add($labelKey);
+		if ($fieldKey !== null && $fieldKey !== '') {
+			foreach ($this->standardFieldLabelKeys($fieldKey) as $alias) {
+				$add($alias);
+			}
+			if (preg_match('/^fk_(.+)$/i', $fieldKey, $m)) {
+				$add($this->studlyCase($m[1]));
+				$add(ucfirst(str_replace('_', ' ', $m[1])));
+			} elseif (!preg_match('/^@/', $fieldKey)) {
+				$add($this->studlyCase($fieldKey));
+			}
+			$add($fieldKey);
+		}
+		return $out;
+	}
+
+	/**
+	 * Well-known Dolibarr column → langs key(s) used across core screens.
+	 *
+	 * @param string $fieldKey
+	 * @return string[]
+	 */
+	protected function standardFieldLabelKeys($fieldKey)
+	{
+		static $map = array(
+			'fk_soc' => array('ThirdParty', 'Company'),
+			'fk_socpeople' => array('Contact', 'ContactAddress'),
+			'fk_contact' => array('Contact'),
+			'fk_product' => array('Product'),
+			'fk_projet' => array('Project'),
+			'fk_project' => array('Project'),
+			'fk_task' => array('Task'),
+			'fk_pays' => array('Country'),
+			'fk_country' => array('Country'),
+			'fk_departement' => array('State'),
+			'fk_user' => array('User'),
+			'fk_user_author' => array('UserAuthor', 'CreatedBy'),
+			'fk_user_creat' => array('UserAuthor', 'CreatedBy'),
+			'fk_user_modif' => array('UserModif', 'ModifiedBy'),
+			'fk_user_valid' => array('UserValidation'),
+			'fk_user_cloture' => array('UserClosing'),
+			'fk_statut' => array('Status'),
+			'fk_status' => array('Status'),
+			'fk_account' => array('BankAccount', 'PaymentBankAccount'),
+			'fk_warehouse' => array('Warehouse', 'DefaultWarehouse'),
+			'fk_entrepot' => array('Warehouse'),
+			'fk_shipping_method' => array('SendingMethod', 'ShippingMethod', 'ShippingMode'),
+			'fk_barcode_type' => array('BarcodeType'),
+			'fk_incoterms' => array('IncotermLabel', 'Incoterms', 'IncotermCode'),
+			'fk_multicurrency' => array('MultiCurrency', 'Currency'),
+			'fk_currency' => array('Currency'),
+			'fk_cond_reglement' => array('PaymentTerm', 'PaymentConditionsShort', 'PaymentConditions'),
+			'fk_mode_reglement' => array('PaymentMode', 'PaymentType', 'PaymentTypeShort'),
+			'fk_input_reason' => array('Channel', 'Source', 'DemandReason', 'InputReason'),
+			'fk_availability' => array('Availability'),
+			'fk_stcomm' => array('ProspectStatus', 'StatusProspect', 'CommercialStatus'),
+			'fk_prospectlevel' => array('ProspectLevel'),
+			'fk_typent' => array('ThirdPartyType'),
+			'fk_effectif' => array('Workforce'),
+			'fk_forme_juridique' => array('JuridicalStatus'),
+			'url' => array('Url', 'Web', 'Website'),
+			'email' => array('Email'),
+			'phone' => array('Phone'),
+			'phone_mobile' => array('PhoneMobile'),
+			'phone_perso' => array('PhonePerso'),
+			'fax' => array('Fax'),
+		);
+		return isset($map[$fieldKey]) ? $map[$fieldKey] : array();
+	}
+
+	/**
+	 * Score a candidate translation (higher = better for UI).
+	 *
+	 * @param string      $candidate
+	 * @param string      $translated
+	 * @param string|null $fieldKey
+	 * @return int
+	 */
+	protected function fieldLabelScore($candidate, $translated, $fieldKey)
+	{
+		$translated = (string) $translated;
+		if ($translated === '') {
+			return -1;
+		}
+		// Never keep Dolibarr leftovers like "Fk pays" / "fk_soc".
+		if (preg_match('/^Fk([\s_]|$)/i', $translated) || preg_match('/^fk_/i', $translated)) {
+			return -1;
+		}
+		// Exact leftover of the technical column name (not "Url" vs field key "url").
+		if ($fieldKey !== null && $translated === $fieldKey) {
+			return -1;
+		}
+		if (preg_match('/^Fk([\s_]|$)/i', $candidate) || preg_match('/^fk_/i', $candidate)) {
+			return -1;
+		}
+		// Successfully resolved via langs (key ≠ translation).
+		if ($translated !== $candidate) {
+			return 100;
+		}
+		// Untranslated but human CamelCase / words (acceptable in en_US).
+		if (!preg_match('/^fk_/i', $candidate) && !preg_match('/^Fk([\s_]|$)/i', $candidate) && preg_match('/[A-Za-z]/', $candidate)) {
+			return 40;
+		}
+		return 0;
+	}
+
+	/**
+	 * @param string $value
+	 * @return string
+	 */
+	protected function studlyCase($value)
+	{
+		$value = strtolower(preg_replace('/[^a-zA-Z0-9]+/', '_', (string) $value));
+		$value = str_replace(' ', '', ucwords(str_replace('_', ' ', $value)));
+		return $value;
+	}
+
+	/**
+	 * @param string $key
+	 * @return string
+	 */
+	protected function humanizeFieldKey($key)
+	{
+		$key = (string) $key;
+		$key = preg_replace('/^fk_/i', '', $key);
+		$key = preg_replace('/^@/', '', $key);
+		$key = str_replace('_', ' ', $key);
+		$key = trim($key);
+		if ($key === '') {
+			return 'Field';
+		}
+		return ucfirst($key);
 	}
 
 	/**

@@ -133,6 +133,7 @@ class DoliNovaSessionWhoamiAction implements DoliNovaActionInterface
 			'superAdmin' => dolinova_is_super_admin($user),
 			'entityAdmin' => dolinova_is_entity_admin($user),
 			'canManageEntities' => $entitySvc->isSuperAdmin() && !isModEnabled('multicompany'),
+			'canImportEntities' => $entitySvc->isSuperAdmin(),
 			'canManageModules' => dolinova_is_any_admin($user),
 			'canManageUsers' => $userSvc->canRead(),
 			'canManageGroups' => $groupSvc->canRead(),

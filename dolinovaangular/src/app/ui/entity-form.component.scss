@@ -38,21 +38,21 @@
 }
 
 .dn-form-block[data-section='address'] .dn-form-block-head {
-  border-left-color: #2a9d8f;
+  border-left-color: light-dark(#2a9d8f, #5ec4b6);
   .dn-form-block-icon {
-    color: #2a9d8f;
+    color: light-dark(#2a9d8f, #5ec4b6);
   }
 }
 .dn-form-block[data-section='contact'] .dn-form-block-head {
-  border-left-color: #e76f51;
+  border-left-color: light-dark(#e76f51, #f0a090);
   .dn-form-block-icon {
-    color: #e76f51;
+    color: light-dark(#e76f51, #f0a090);
   }
 }
 .dn-form-block[data-section='legal'] .dn-form-block-head {
-  border-left-color: #264653;
+  border-left-color: light-dark(#264653, #7ba3b0);
   .dn-form-block-icon {
-    color: #264653;
+    color: light-dark(#264653, #7ba3b0);
   }
 }
 .dn-form-block[data-section='commercial'],

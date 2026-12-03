@@ -59,6 +59,17 @@
   }
 }
 
+.dn-ref-link {
+  color: var(--mat-sys-primary);
+  text-decoration: none;
+  font-weight: 500;
+
+  &:hover,
+  &:focus-visible {
+    text-decoration: underline;
+  }
+}
+
 .dn-lines {
   width: 100%;
 }

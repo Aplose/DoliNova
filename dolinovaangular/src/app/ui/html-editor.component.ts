@@ -109,6 +109,7 @@ import StarterKit from '@tiptap/starter-kit';
       outline: none;
       min-height: 120px;
       font: var(--mat-sys-body-medium);
+      color: var(--mat-sys-on-surface);
       line-height: 1.5;
     }
     .dn-html-surface .ProseMirror p {

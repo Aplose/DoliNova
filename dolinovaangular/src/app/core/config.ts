@@ -51,6 +51,29 @@ export function runtimeConfig(): DoliNovaRuntimeConfig {
   return device ? { ...injected, mode: 'device' } : injected;
 }
 
+/**
+ * Entity id fixed at page load (PHP `window.__DOLINOVA__.entity`).
+ * Falls back to parsing `scope` (`u3e4` → 4) so writes never omit `entity` (ENTITY_MISMATCH).
+ */
+export function bootEntityId(): number | undefined {
+  const cfg = runtimeConfig();
+  if (typeof cfg.entity === 'number' && cfg.entity > 0) {
+    return cfg.entity;
+  }
+  const n = Number(cfg.entity);
+  if (Number.isFinite(n) && n > 0) {
+    return n;
+  }
+  const m = /(?:^|[^0-9])e(\d+)$/.exec(cfg.scope || '');
+  if (m) {
+    const fromScope = Number(m[1]);
+    if (fromScope > 0) {
+      return fromScope;
+    }
+  }
+  return undefined;
+}
+
 export function moduleUrl(): string {
   const cfg = runtimeConfig();
   if (cfg.moduleUrl) {
@@ -66,4 +89,39 @@ export function gatewayUrl(mode: 'session' | 'device'): string {
     return cfg.sessionGatewayUrl ?? new URL('ajax/gateway.php', moduleUrl()).toString();
   }
   return cfg.deviceGatewayUrl ?? new URL('public/gateway.php', moduleUrl()).toString();
+}
+
+/** Session PHP loader URL (always index.php — never /app/browser/). */
+export function sessionShellUrl(hash = '#/home'): string {
+  const h = hash.startsWith('#') ? hash : `#${hash}`;
+  return new URL('index.php', moduleUrl()).pathname + h;
+}
+
+/**
+ * Full reload of the session shell so PHP reinjects entity/scope.
+ * `location.replace(index.php#/…)` alone does NOT reload when already on index.php
+ * (hash-only change) — entity.switch would appear to do nothing.
+ */
+export function reloadSessionShell(hash = '#/home'): void {
+  const next = sessionShellUrl(hash);
+  const path = next.split('#')[0] || next;
+  const h = next.includes('#') ? `#${next.split('#').slice(1).join('#')}` : '#/home';
+  if (location.pathname !== path) {
+    location.replace(next);
+    return;
+  }
+  if (location.hash !== h) {
+    location.hash = h;
+  }
+  location.reload();
+}
+
+/** Angular build directory (`…/app/browser/`), for static assets under `<base href=index.php>`. */
+export function appBrowserUrl(): string {
+  return new URL('app/browser/', moduleUrl()).toString();
+}
+
+/** Root-relative URL of a file shipped in `app/browser/` (icons, media…). */
+export function appAssetUrl(path: string): string {
+  return new URL(path.replace(/^\.\//, ''), appBrowserUrl()).pathname;
 }

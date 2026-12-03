@@ -2,6 +2,20 @@
 
 ## [Unreleased]
 
+## [1.4.15] - 2026-12-03
+- feat(multi-entity): écran Paramétrage « Import entités » — preview + import `llx_entity` → `llx_dolinova_entity` (mêmes rowid, descriptions, skip templates MC)
+
+## [1.4.14] - 2026-12-03
+- feat(nav): liens cliquables vers la fiche de tout objet référencé (tiers, contact, user, produit…) sur fiches et documents
+- feat(nav): champs `url` → nouvel onglet, `phone` → `tel:`, `email` → `mailto:` sur les fiches
+- feat(i18n): libellés de champs via clés langs Dolibarr (`$fields[].label`), sans « Fk … » techniques
+- fix(theme): thème Nuit — `color-scheme: dark` + tokens Material M3 complets (plus de zones claires / texte illisible)
+- fix(multi-entity): `ENTITY_MISMATCH` — enveloppe `sync.push` toujours tamponnée, restamp outbox (sans boucle reload/retry)
+- fix(multi-entity): switch/reload toujours via `index.php` ; `<base href>` = loader PHP (plus de rewrite vers `/app/browser/` qui cassait l’entity au reload)
+- fix(shell): redirect hors `/app/browser/` → `/dolinova/index.php` (plus `app/index.php` 500)
+- fix(ui): icône marque en URL absolue `app/browser/icons/…` (base `index.php` ne casse plus les assets)
+- fix(multi-entity): `entity.switch` force un vrai reload de `index.php` (un simple change de hash gardait l’ancienne société)
+
 ## [1.4.13] - 2026-12-03
 - security(R1): `meta.dict` exige les droits de lecture et réutilise `visibilityWhere` (CA-03/CA-04)
 - security(R2): endpoints `ajax/` d’écriture = POST JSON + jeton CSRF (comme le gateway)

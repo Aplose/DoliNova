@@ -5,7 +5,7 @@ import { AppDb } from './db';
 import { ConnectivityService } from './connectivity.service';
 import { DeviceService } from './device.service';
 import { I18nService } from '../i18n/i18n.service';
-import { gatewayUrl, runtimeConfig } from './config';
+import { bootEntityId, gatewayUrl, reloadSessionShell, runtimeConfig } from './config';
 import { APP_DB } from './tokens';
 import { AccessMode, Envelope, GatewayErrorItem, WhoAmI } from './models';
 import { uuidv7 } from './util';
@@ -129,11 +129,11 @@ export class GatewayService {
     try {
       const env = await this.call<WhoAmI>({ action: 'session.whoami' });
       if (env.ok && env.data) {
-        const bootEntity = runtimeConfig().entity;
+        const bootEntity = bootEntityId();
         const serverEntity = env.data.entity?.id;
         // Session entity changed in another tab — reload so Dexie scope + boot entity match (N2).
-        if (bootEntity && bootEntity > 0 && serverEntity && serverEntity !== bootEntity) {
-          window.location.reload();
+        if (bootEntity && serverEntity && serverEntity !== bootEntity) {
+          this.reloadForEntityOnce();
           return null;
         }
         this.whoamiData.set(env.data);
@@ -183,9 +183,13 @@ export class GatewayService {
       body['params'] = opts.params;
     }
     // Entity fixed at page load (PHP loader) — never whoami (N2).
-    const entityId = runtimeConfig().entity;
-    if (entityId && entityId > 0) {
+    // Always stamp writes / sync.push; omitting entity → ENTITY_MISMATCH on the server.
+    const entityId = bootEntityId();
+    if (entityId !== undefined) {
       body['entity'] = entityId;
+    } else if (isWrite || opts.action === 'sync.push') {
+      // Better a client-side halt than a permanent outbox poison with ENTITY_MISMATCH.
+      console.error('[DoliNova] missing boot entity for', opts.action);
     }
     if (isWrite) {
       body['opId'] = opts.opId ?? uuidv7();
@@ -276,8 +280,8 @@ export class GatewayService {
     }
     const codes = new Set(env.errors.map((e) => e.code));
     if (codes.has('ENTITY_MISMATCH')) {
-      // Session entity changed in another tab — reload so Dexie scope matches.
-      window.location.reload();
+      // One reload max — unbounded reload+flush was an infinite sync loop.
+      this.reloadForEntityOnce();
       return;
     }
     if (codes.has('SESSION_EXPIRED')) {
@@ -297,5 +301,20 @@ export class GatewayService {
 
   get appVersion(): string {
     return APP_VERSION;
+  }
+
+  /** Reload at most once per 15s when session entity diverges from the page boot entity. */
+  private reloadForEntityOnce(): void {
+    try {
+      const key = 'dn.entityReloadAt';
+      const last = Number(sessionStorage.getItem(key) || '0');
+      if (Number.isFinite(last) && Date.now() - last < 15_000) {
+        return;
+      }
+      sessionStorage.setItem(key, String(Date.now()));
+    } catch {
+      /* private mode / blocked storage — still attempt a single reload */
+    }
+    reloadSessionShell(location.hash || '#/home');
   }
 }

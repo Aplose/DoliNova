@@ -27,6 +27,7 @@ import { filter, firstValueFrom, map } from 'rxjs';
 import { CatalogMenuGroup } from './core/models';
 import { AdminAjaxService } from './core/admin-ajax.service';
 import { BootService } from './core/boot.service';
+import { appAssetUrl, reloadSessionShell } from './core/config';
 import { ConnectivityService } from './core/connectivity.service';
 import { GatewayService } from './core/gateway.service';
 import { DnIconColorizerService } from './core/icon-colorizer.service';
@@ -84,6 +85,7 @@ export class App {
   readonly theme = inject(ThemeService);
 
   readonly version = APP_VERSION;
+  readonly brandIconUrl = appAssetUrl('icons/icon48.png');
   readonly brandTitle = this.theme.brandTitle;
   readonly drawerOpen = signal(false);
   /** Accordion: only one category open at a time (null = all collapsed). */
@@ -166,13 +168,23 @@ export class App {
           group: 'settings',
         },
       ];
-      if (this.who()?.canManageEntities) {
+      if (this.who()?.canManageEntities || this.who()?.canImportEntities) {
         items.push({
           id: 'param-entities',
           label: this.i18n.t('param.entities'),
           route: '/parametrage/entities',
           icon: 'apartment',
           position: 40,
+          group: 'settings',
+        });
+      }
+      if (this.who()?.canImportEntities) {
+        items.push({
+          id: 'param-entities-import',
+          label: this.i18n.t('param.entities.import'),
+          route: '/parametrage/entities/import',
+          icon: 'file_download',
+          position: 41,
           group: 'settings',
         });
       }
@@ -494,9 +506,8 @@ export class App {
       this.snack.open(env.errors?.[0]?.message || this.i18n.t('common.error'), undefined, { duration: 4500 });
       return;
     }
-    // Full reload so angularloader recomputes Dexie scope dolinova-u<id>e<entity> (review #1).
-    window.location.hash = '#/home';
-    window.location.reload();
+    // Full reload so PHP reinjects entity/scope (hash-only replace would keep the old entity).
+    reloadSessionShell('#/home');
   }
 
   dismissSessionBanner(): void {
