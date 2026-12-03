@@ -15,6 +15,9 @@ hero:
     - theme: alt
       text: Guide développeur
       link: /guide-developpeur/
+    - theme: alt
+      text: Cahier des charges
+      link: /cahier-des-charges/00-sommaire
 features:
   - title: Same-origin
     details: Gateway AJAX session / appareil — jamais l’API REST Dolibarr.

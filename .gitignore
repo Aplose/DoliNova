@@ -6,3 +6,5 @@ dolinovadolibarr/app/browser/
 .DS_Store
 .idea/
 .vscode/
+docs/.vitepress/dist/
+docs/.vitepress/cache/
