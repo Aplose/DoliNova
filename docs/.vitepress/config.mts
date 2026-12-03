@@ -4,6 +4,8 @@ export default defineConfig({
   title: 'DoliNova',
   description: 'Documentation DoliNova — module Dolibarr Angular / PWA',
   lang: 'fr-FR',
+  // Project Pages URL: https://aplose.github.io/DoliNova/
+  base: '/DoliNova/',
   // Guides published; cahier/ADR/specs stay in the repo but are excluded from the site build
   srcExclude: ['**/cahier-des-charges/**', '**/adr/**', '**/specifications/**', '**/lots/**', '**/registre-proxys.md'],
   ignoreDeadLinks: true,
