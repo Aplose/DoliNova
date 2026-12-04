@@ -37,6 +37,12 @@ class DoliNovaEntityService
 	/** Table name without prefix (DoliNova-owned). */
 	const TABLE = 'dolinova_entity';
 
+	/** Fine-grained element sharing (imported from MultiCompany). */
+	const TABLE_ELEMENT_SHARING = 'dolinova_entity_element_sharing';
+
+	/** Third-party ↔ entity mapping (imported from MultiCompany). */
+	const TABLE_THIRDPARTY = 'dolinova_entity_thirdparty';
+
 	/** Const set once after first access seed for an entity. */
 	const INIT_CONST = 'DOLINOVA_ENTITY_INITIALIZED';
 
@@ -144,8 +150,8 @@ class DoliNovaEntityService
 			if ($label === '') {
 				$label = 'Entity 1';
 			}
-			$sql = "INSERT INTO ".$this->db->prefix().self::TABLE." (rowid, label, description, datec, active)";
-			$sql .= " VALUES (1, '".$this->db->escape($label)."', '', '".$this->db->idate(dol_now())."', 1)";
+			$sql = "INSERT INTO ".$this->db->prefix().self::TABLE." (rowid, label, description, datec, active, visible, rang)";
+			$sql .= " VALUES (1, '".$this->db->escape($label)."', '', '".$this->db->idate(dol_now())."', 1, 1, 0)";
 			$this->db->query($sql);
 		}
 	}
@@ -242,11 +248,27 @@ class DoliNovaEntityService
 			));
 		}
 
-		$sql = "SELECT rowid, label, description, active FROM ".$this->db->prefix().self::TABLE;
+		$destCols = $this->tableColumns(self::TABLE);
+		$hasUrl = in_array('url', $destCols, true);
+		$hasVisible = in_array('visible', $destCols, true);
+		$hasRang = in_array('rang', $destCols, true);
+
+		$sql = "SELECT rowid, label, description, active";
+		$sql .= $hasUrl ? ", url" : ", NULL as url";
+		$sql .= $hasVisible ? ", visible" : ", 1 as visible";
+		$sql .= $hasRang ? ", rang" : ", 0 as rang";
+		$sql .= " FROM ".$this->db->prefix().self::TABLE;
+		$where = array();
 		if ($activeOnly) {
-			$sql .= " WHERE active = 1";
+			$where[] = "active = 1";
+			if ($hasVisible) {
+				$where[] = "visible = 1";
+			}
 		}
-		$sql .= " ORDER BY rowid ASC";
+		if (!empty($where)) {
+			$sql .= " WHERE ".implode(' AND ', $where);
+		}
+		$sql .= $hasRang ? " ORDER BY rang ASC, rowid ASC" : " ORDER BY rowid ASC";
 		$res = $this->db->query($sql);
 		$out = array();
 		if ($res) {
@@ -262,7 +284,10 @@ class DoliNovaEntityService
 					'id' => $id,
 					'label' => (string) $obj->label,
 					'description' => (string) $obj->description,
+					'url' => isset($obj->url) ? (string) $obj->url : '',
 					'active' => !empty($obj->active),
+					'visible' => (int) $obj->visible,
+					'rang' => (int) $obj->rang,
 					'isCurrent' => ($id === (int) $conf->entity),
 				);
 			}
@@ -315,10 +340,16 @@ class DoliNovaEntityService
 
 		$this->ensureMainEntityRow();
 		$sourceEntity = max(1, (int) $sourceEntity);
+		$rang = 0;
+		$rres = $this->db->query("SELECT COALESCE(MAX(rang), 0) as m FROM ".$this->db->prefix().self::TABLE);
+		if ($rres && ($robj = $this->db->fetch_object($rres))) {
+			$rang = ((int) $robj->m) + 1;
+		}
+		$fkUser = !empty($this->user->id) ? (int) $this->user->id : 'NULL';
 
 		$this->db->begin();
-		$sql = "INSERT INTO ".$this->db->prefix().self::TABLE." (label, description, datec, active)";
-		$sql .= " VALUES ('".$this->db->escape($label)."', '".$this->db->escape((string) $description)."', '".$this->db->idate(dol_now())."', 1)";
+		$sql = "INSERT INTO ".$this->db->prefix().self::TABLE." (label, description, datec, fk_user_creat, active, visible, rang)";
+		$sql .= " VALUES ('".$this->db->escape($label)."', '".$this->db->escape((string) $description)."', '".$this->db->idate(dol_now())."', ".$fkUser.", 1, 1, ".$rang.")";
 		$res = $this->db->query($sql);
 		if (!$res) {
 			$this->db->rollback();
@@ -474,7 +505,7 @@ class DoliNovaEntityService
 		if ($id <= 0 || $this->usesMultiCompany() || !$this->tableExists(self::TABLE)) {
 			return null;
 		}
-		$res = $this->db->query("SELECT rowid, label, description, active FROM ".$this->db->prefix().self::TABLE." WHERE rowid = ".$id);
+		$res = $this->db->query("SELECT rowid, label, description, url, active, visible, rang, options, fk_user_creat FROM ".$this->db->prefix().self::TABLE." WHERE rowid = ".$id);
 		if (!$res || !($obj = $this->db->fetch_object($res))) {
 			return null;
 		}
@@ -482,7 +513,12 @@ class DoliNovaEntityService
 			'id' => (int) $obj->rowid,
 			'label' => (string) $obj->label,
 			'description' => (string) $obj->description,
+			'url' => isset($obj->url) ? (string) $obj->url : '',
 			'active' => !empty($obj->active),
+			'visible' => isset($obj->visible) ? (int) $obj->visible : 1,
+			'rang' => isset($obj->rang) ? (int) $obj->rang : 0,
+			'options' => isset($obj->options) ? (string) $obj->options : '',
+			'fk_user_creat' => isset($obj->fk_user_creat) ? (int) $obj->fk_user_creat : 0,
 		);
 	}
 
@@ -683,7 +719,7 @@ class DoliNovaEntityService
 	/**
 	 * Preview rows from llx_entity vs llx_dolinova_entity (super-admin migration screen).
 	 *
-	 * @return array{available:bool,reason:?string,multiCompany:bool,items:array<int,array>}
+	 * @return array{available:bool,reason:?string,multiCompany:bool,items:array<int,array>,related:array}
 	 */
 	public function previewEntityTableImport()
 	{
@@ -692,29 +728,58 @@ class DoliNovaEntityService
 		}
 		$mc = isModEnabled('multicompany');
 		if (!$this->tableExists('entity')) {
-			return array('available' => false, 'reason' => 'NO_SOURCE', 'multiCompany' => $mc, 'items' => array());
+			return array(
+				'available' => false,
+				'reason' => 'NO_SOURCE',
+				'multiCompany' => $mc,
+				'items' => array(),
+				'related' => $this->previewRelatedMcImport(),
+			);
 		}
 		if (!$this->tableExists(self::TABLE)) {
-			return array('available' => false, 'reason' => 'NO_TARGET', 'multiCompany' => $mc, 'items' => array());
+			return array(
+				'available' => false,
+				'reason' => 'NO_TARGET',
+				'multiCompany' => $mc,
+				'items' => array(),
+				'related' => $this->previewRelatedMcImport(),
+			);
 		}
 
 		$cols = $this->tableColumns('entity');
+		$destCols = $this->tableColumns(self::TABLE);
 		$hasVisible = in_array('visible', $cols, true);
 		$hasActive = in_array('active', $cols, true);
 		$hasDesc = in_array('description', $cols, true);
 		$hasDatec = in_array('datec', $cols, true);
 		$hasOptions = in_array('options', $cols, true);
+		$hasUrl = in_array('url', $cols, true);
+		$hasRang = in_array('rang', $cols, true);
+		$hasFkUser = in_array('fk_user_creat', $cols, true);
+		$destHasUrl = in_array('url', $destCols, true);
+		$destHasVisible = in_array('visible', $destCols, true);
+		$destHasRang = in_array('rang', $destCols, true);
+		$destHasOptions = in_array('options', $destCols, true);
+		$destHasFkUser = in_array('fk_user_creat', $destCols, true);
 
 		$sql = "SELECT e.rowid, e.label";
 		$sql .= $hasDesc ? ", e.description" : ", '' as description";
+		$sql .= $hasUrl ? ", e.url" : ", NULL as url";
 		$sql .= $hasActive ? ", e.active" : ", 1 as active";
 		$sql .= $hasVisible ? ", e.visible" : ", 1 as visible";
+		$sql .= $hasRang ? ", e.rang" : ", 0 as rang";
 		$sql .= $hasDatec ? ", e.datec" : ", NULL as datec";
 		$sql .= $hasOptions ? ", e.options" : ", NULL as options";
+		$sql .= $hasFkUser ? ", e.fk_user_creat" : ", NULL as fk_user_creat";
 		$sql .= ", d.rowid as dest_id, d.label as dest_label, d.description as dest_description, d.active as dest_active";
+		$sql .= $destHasUrl ? ", d.url as dest_url" : ", NULL as dest_url";
+		$sql .= $destHasVisible ? ", d.visible as dest_visible" : ", 1 as dest_visible";
+		$sql .= $destHasRang ? ", d.rang as dest_rang" : ", 0 as dest_rang";
+		$sql .= $destHasOptions ? ", d.options as dest_options" : ", NULL as dest_options";
+		$sql .= $destHasFkUser ? ", d.fk_user_creat as dest_fk_user_creat" : ", NULL as dest_fk_user_creat";
 		$sql .= " FROM ".$this->db->prefix()."entity as e";
 		$sql .= " LEFT JOIN ".$this->db->prefix().self::TABLE." as d ON d.rowid = e.rowid";
-		$sql .= " ORDER BY e.rowid ASC";
+		$sql .= $hasRang ? " ORDER BY e.rang ASC, e.rowid ASC" : " ORDER BY e.rowid ASC";
 		$res = $this->db->query($sql);
 		$items = array();
 		if ($res) {
@@ -724,7 +789,11 @@ class DoliNovaEntityService
 				$isTemplate = ($hasVisible && $visible === 2);
 				$label = (string) $obj->label;
 				$description = (string) $obj->description;
+				$url = isset($obj->url) ? (string) $obj->url : '';
 				$active = !empty($obj->active);
+				$rang = (int) $obj->rang;
+				$options = isset($obj->options) ? (string) $obj->options : '';
+				$fkUser = isset($obj->fk_user_creat) ? (int) $obj->fk_user_creat : 0;
 				$exists = !empty($obj->dest_id);
 				$status = 'new';
 				if ($isTemplate) {
@@ -733,20 +802,34 @@ class DoliNovaEntityService
 					$same =
 						$label === (string) $obj->dest_label
 						&& $description === (string) $obj->dest_description
-						&& $active === !empty($obj->dest_active);
+						&& $url === (string) $obj->dest_url
+						&& $active === !empty($obj->dest_active)
+						&& $visible === (int) $obj->dest_visible
+						&& $rang === (int) $obj->dest_rang
+						&& $options === (string) $obj->dest_options
+						&& $fkUser === (int) $obj->dest_fk_user_creat;
 					$status = $same ? 'unchanged' : 'update';
 				}
 				$items[] = array(
 					'id' => $id,
 					'label' => $label,
 					'description' => $description,
+					'url' => $url,
 					'active' => $active,
+					'visible' => $visible,
+					'rang' => $rang,
+					'hasOptions' => ($options !== ''),
+					'fk_user_creat' => $fkUser,
 					'isTemplate' => $isTemplate,
 					'status' => $status,
 					'dest' => $exists ? array(
 						'label' => (string) $obj->dest_label,
 						'description' => (string) $obj->dest_description,
+						'url' => (string) $obj->dest_url,
 						'active' => !empty($obj->dest_active),
+						'visible' => (int) $obj->dest_visible,
+						'rang' => (int) $obj->dest_rang,
+						'hasOptions' => ((string) $obj->dest_options !== ''),
 					) : null,
 				);
 			}
@@ -756,16 +839,18 @@ class DoliNovaEntityService
 			'reason' => null,
 			'multiCompany' => $mc,
 			'items' => $items,
+			'related' => $this->previewRelatedMcImport(),
 		);
 	}
 
 	/**
 	 * Import selected (or all eligible) rows from llx_entity into llx_dolinova_entity.
 	 * Keeps the same rowid. Never drops llx_entity. Skips MultiCompany templates (visible=2).
+	 * Also copies element-sharing and entity-thirdparty maps when those MC tables exist.
 	 *
 	 * @param int[]|null $ids            null = all non-template rows
-	 * @param bool       $updateExisting update label/description/active when the row already exists
-	 * @return array{inserted:int,updated:int,skipped:int,ids:int[]}
+	 * @param bool       $updateExisting update fields when the row already exists
+	 * @return array{inserted:int,updated:int,skipped:int,ids:int[],related:array}
 	 * @throws DoliNovaException
 	 */
 	public function importFromEntityTable($ids = null, $updateExisting = true)
@@ -789,19 +874,39 @@ class DoliNovaEntityService
 		}
 
 		$cols = $this->tableColumns('entity');
+		$destCols = $this->tableColumns(self::TABLE);
 		$hasVisible = in_array('visible', $cols, true);
 		$hasActive = in_array('active', $cols, true);
 		$hasDesc = in_array('description', $cols, true);
 		$hasDatec = in_array('datec', $cols, true);
 		$hasOptions = in_array('options', $cols, true);
+		$hasUrl = in_array('url', $cols, true);
+		$hasRang = in_array('rang', $cols, true);
+		$hasFkUser = in_array('fk_user_creat', $cols, true);
+		$destHasUrl = in_array('url', $destCols, true);
+		$destHasVisible = in_array('visible', $destCols, true);
+		$destHasRang = in_array('rang', $destCols, true);
+		$destHasOptions = in_array('options', $destCols, true);
+		$destHasFkUser = in_array('fk_user_creat', $destCols, true);
+		if (!$destHasUrl || !$destHasVisible || !$destHasRang) {
+			throw new DoliNovaException('INTERNAL', 'llx_dolinova_entity schema outdated — reload module to 1.5.0');
+		}
 
 		$sql = "SELECT e.rowid, e.label";
 		$sql .= $hasDesc ? ", e.description" : ", '' as description";
+		$sql .= $hasUrl ? ", e.url" : ", NULL as url";
 		$sql .= $hasActive ? ", e.active" : ", 1 as active";
 		$sql .= $hasVisible ? ", e.visible" : ", 1 as visible";
+		$sql .= $hasRang ? ", e.rang" : ", 0 as rang";
 		$sql .= $hasDatec ? ", e.datec" : ", NULL as datec";
 		$sql .= $hasOptions ? ", e.options" : ", NULL as options";
+		$sql .= $hasFkUser ? ", e.fk_user_creat" : ", NULL as fk_user_creat";
 		$sql .= ", d.rowid as dest_id, d.label as dest_label, d.description as dest_description, d.active as dest_active";
+		$sql .= $destHasUrl ? ", d.url as dest_url" : ", NULL as dest_url";
+		$sql .= $destHasVisible ? ", d.visible as dest_visible" : ", 1 as dest_visible";
+		$sql .= $destHasRang ? ", d.rang as dest_rang" : ", 0 as dest_rang";
+		$sql .= $destHasOptions ? ", d.options as dest_options" : ", NULL as dest_options";
+		$sql .= $destHasFkUser ? ", d.fk_user_creat as dest_fk_user_creat" : ", NULL as dest_fk_user_creat";
 		$sql .= " FROM ".$this->db->prefix()."entity as e";
 		$sql .= " LEFT JOIN ".$this->db->prefix().self::TABLE." as d ON d.rowid = e.rowid";
 		$sql .= " ORDER BY e.rowid ASC";
@@ -828,14 +933,29 @@ class DoliNovaEntityService
 
 			$label = (string) $obj->label;
 			$description = (string) $obj->description;
+			$url = isset($obj->url) ? (string) $obj->url : '';
 			$active = !empty($obj->active) ? 1 : 0;
+			$rang = (int) $obj->rang;
+			$options = isset($obj->options) ? (string) $obj->options : '';
+			$fkUser = isset($obj->fk_user_creat) && $obj->fk_user_creat !== null && $obj->fk_user_creat !== ''
+				? (int) $obj->fk_user_creat
+				: 0;
 			$exists = !empty($obj->dest_id);
+
+			$urlSql = $url !== '' ? "'".$this->db->escape($url)."'" : 'NULL';
+			$optionsSql = $options !== '' ? "'".$this->db->escape($options)."'" : 'NULL';
+			$fkUserSql = $fkUser > 0 ? (string) $fkUser : 'NULL';
 
 			if ($exists) {
 				$same =
 					$label === (string) $obj->dest_label
 					&& $description === (string) $obj->dest_description
-					&& $active === (!empty($obj->dest_active) ? 1 : 0);
+					&& $url === (string) $obj->dest_url
+					&& $active === (!empty($obj->dest_active) ? 1 : 0)
+					&& $visible === (int) $obj->dest_visible
+					&& $rang === (int) $obj->dest_rang
+					&& $options === (string) $obj->dest_options
+					&& $fkUser === (int) $obj->dest_fk_user_creat;
 				if ($same || !$updateExisting) {
 					$skipped++;
 					continue;
@@ -843,7 +963,12 @@ class DoliNovaEntityService
 				$usql = "UPDATE ".$this->db->prefix().self::TABLE." SET";
 				$usql .= " label = '".$this->db->escape($label)."',";
 				$usql .= " description = '".$this->db->escape($description)."',";
-				$usql .= " active = ".$active;
+				$usql .= " url = ".$urlSql.",";
+				$usql .= " active = ".$active.",";
+				$usql .= " visible = ".$visible.",";
+				$usql .= " rang = ".$rang.",";
+				$usql .= " options = ".$optionsSql.",";
+				$usql .= " fk_user_creat = ".$fkUserSql;
 				$usql .= " WHERE rowid = ".$id;
 				if ($this->db->query($usql)) {
 					$updated++;
@@ -855,16 +980,18 @@ class DoliNovaEntityService
 			}
 
 			$datecSql = !empty($obj->datec) ? "'".$this->db->escape($obj->datec)."'" : "'".$this->db->idate(dol_now())."'";
-			$optionsSql = isset($obj->options) && $obj->options !== null && $obj->options !== ''
-				? "'".$this->db->escape((string) $obj->options)."'"
-				: 'NULL';
 
-			$isql = "INSERT INTO ".$this->db->prefix().self::TABLE." (rowid, label, description, datec, active, options)";
+			$isql = "INSERT INTO ".$this->db->prefix().self::TABLE;
+			$isql .= " (rowid, label, description, url, datec, fk_user_creat, active, visible, rang, options)";
 			$isql .= " VALUES (".$id.",";
 			$isql .= " '".$this->db->escape($label)."',";
 			$isql .= " '".$this->db->escape($description)."',";
+			$isql .= " ".$urlSql.",";
 			$isql .= " ".$datecSql.",";
+			$isql .= " ".$fkUserSql.",";
 			$isql .= " ".$active.",";
+			$isql .= " ".$visible.",";
+			$isql .= " ".$rang.",";
 			$isql .= " ".$optionsSql.")";
 			if ($this->db->query($isql)) {
 				$inserted++;
@@ -878,12 +1005,93 @@ class DoliNovaEntityService
 			}
 		}
 
+		$related = $this->importRelatedMcTables();
+
 		return array(
 			'inserted' => $inserted,
 			'updated' => $updated,
 			'skipped' => $skipped,
 			'ids' => $doneIds,
+			'related' => $related,
 		);
+	}
+
+	/**
+	 * Counts for MultiCompany satellite tables vs DoliNova mirrors.
+	 *
+	 * @return array{elementSharing:array,thirdparty:array}
+	 */
+	protected function previewRelatedMcImport()
+	{
+		return array(
+			'elementSharing' => array(
+				'source' => $this->tableExists('entity_element_sharing') ? $this->countTableRows('entity_element_sharing') : 0,
+				'dest' => $this->tableExists(self::TABLE_ELEMENT_SHARING) ? $this->countTableRows(self::TABLE_ELEMENT_SHARING) : 0,
+				'available' => $this->tableExists('entity_element_sharing') && $this->tableExists(self::TABLE_ELEMENT_SHARING),
+			),
+			'thirdparty' => array(
+				'source' => $this->tableExists('entity_thirdparty') ? $this->countTableRows('entity_thirdparty') : 0,
+				'dest' => $this->tableExists(self::TABLE_THIRDPARTY) ? $this->countTableRows(self::TABLE_THIRDPARTY) : 0,
+				'available' => $this->tableExists('entity_thirdparty') && $this->tableExists(self::TABLE_THIRDPARTY),
+			),
+		);
+	}
+
+	/**
+	 * Idempotent copy of MC sharing maps into DoliNova tables (no runtime effect yet).
+	 *
+	 * @return array{elementSharingInserted:int,thirdpartyInserted:int}
+	 */
+	protected function importRelatedMcTables()
+	{
+		$sharingInserted = 0;
+		$thirdpartyInserted = 0;
+
+		if ($this->tableExists('entity_element_sharing') && $this->tableExists(self::TABLE_ELEMENT_SHARING)) {
+			$sql = "INSERT INTO ".$this->db->prefix().self::TABLE_ELEMENT_SHARING." (entity, element, fk_element)";
+			$sql .= " SELECT s.entity, s.element, s.fk_element";
+			$sql .= " FROM ".$this->db->prefix()."entity_element_sharing as s";
+			$sql .= " WHERE NOT EXISTS (";
+			$sql .= " SELECT 1 FROM ".$this->db->prefix().self::TABLE_ELEMENT_SHARING." as d";
+			$sql .= " WHERE d.entity = s.entity AND d.element = s.element AND d.fk_element = s.fk_element";
+			$sql .= ")";
+			$res = $this->db->query($sql);
+			if ($res) {
+				$sharingInserted = (int) $this->db->affected_rows($res);
+			}
+		}
+
+		if ($this->tableExists('entity_thirdparty') && $this->tableExists(self::TABLE_THIRDPARTY)) {
+			$sql = "INSERT INTO ".$this->db->prefix().self::TABLE_THIRDPARTY." (entity, fk_entity, fk_soc)";
+			$sql .= " SELECT s.entity, s.fk_entity, s.fk_soc";
+			$sql .= " FROM ".$this->db->prefix()."entity_thirdparty as s";
+			$sql .= " WHERE NOT EXISTS (";
+			$sql .= " SELECT 1 FROM ".$this->db->prefix().self::TABLE_THIRDPARTY." as d";
+			$sql .= " WHERE d.entity = s.entity AND d.fk_entity = s.fk_entity AND d.fk_soc = s.fk_soc";
+			$sql .= ")";
+			$res = $this->db->query($sql);
+			if ($res) {
+				$thirdpartyInserted = (int) $this->db->affected_rows($res);
+			}
+		}
+
+		return array(
+			'elementSharingInserted' => $sharingInserted,
+			'thirdpartyInserted' => $thirdpartyInserted,
+		);
+	}
+
+	/**
+	 * @param string $tableWithoutPrefix
+	 * @return int
+	 */
+	protected function countTableRows($tableWithoutPrefix)
+	{
+		$res = $this->db->query("SELECT COUNT(*) as c FROM ".$this->db->prefix().$tableWithoutPrefix);
+		if (!$res || !($obj = $this->db->fetch_object($res))) {
+			return 0;
+		}
+		return (int) $obj->c;
 	}
 
 	/**

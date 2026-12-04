@@ -22,5 +22,6 @@ Le cahier des charges (SEC-04) prévoit le changement de société lorsque Multi
 ## Conséquences
 
 - Cohabitation propre avec MultiCompany commercial (switch délégué à `$mc`, données Nova toujours isolées à l’entité session).
-- Pas de partage automatique des tiers/produits entre filiales dans DoliNova (même si MultiCompany a configuré des shares — hors périmètre Nova).
-- Le module MultiCompany reste le choix pour templates, partage sélectif, transverse et dry-run admin.
+- Pas de partage automatique des tiers/produits entre filiales dans DoliNova (même si MultiCompany a configuré des shares — hors périmètre Nova runtime).
+- **Préservation MC → Nova** : l’écran Paramétrage « Import entités » copie `llx_entity` → `llx_dolinova_entity` (label, description, url, visible, rang, options JSON dont `sharings` / `*_referent`, fk_user_creat) et archive `llx_entity_element_sharing` / `llx_entity_thirdparty` dans des tables `llx_dolinova_*` pour une future activation native du partage.
+- Le module MultiCompany reste le choix pour templates, partage sélectif runtime, transverse et dry-run admin tant que Nova n’applique pas encore ces cartes.

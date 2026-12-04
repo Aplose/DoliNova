@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-03
+- feat(multi-entity): schéma `llx_dolinova_entity` enrichi (`url`, `visible`, `rang`, `fk_user_creat`) + tables `llx_dolinova_entity_element_sharing` / `llx_dolinova_entity_thirdparty`
+- feat(multi-entity): import MC → Nova conserve options JSON (sharings/referents), métadonnées entité et cartes de partage pour activation future
+
 ## [1.4.15] - 2026-12-03
 - feat(multi-entity): écran Paramétrage « Import entités » — preview + import `llx_entity` → `llx_dolinova_entity` (mêmes rowid, descriptions, skip templates MC)
 

@@ -14,10 +14,29 @@ interface ImportItem {
   id: number;
   label: string;
   description: string;
+  url: string;
   active: boolean;
+  visible: number;
+  rang: number;
+  hasOptions: boolean;
+  fk_user_creat: number;
   isTemplate: boolean;
   status: 'new' | 'update' | 'unchanged' | 'skip_template' | string;
-  dest: { label: string; description: string; active: boolean } | null;
+  dest: {
+    label: string;
+    description: string;
+    url: string;
+    active: boolean;
+    visible: number;
+    rang: number;
+    hasOptions: boolean;
+  } | null;
+}
+
+interface RelatedCounts {
+  source: number;
+  dest: number;
+  available: boolean;
 }
 
 interface ImportPreview {
@@ -25,6 +44,10 @@ interface ImportPreview {
   reason: string | null;
   multiCompany: boolean;
   items: ImportItem[];
+  related?: {
+    elementSharing: RelatedCounts;
+    thirdparty: RelatedCounts;
+  };
 }
 
 interface ImportResult {
@@ -32,6 +55,10 @@ interface ImportResult {
   updated: number;
   skipped: number;
   ids: number[];
+  related?: {
+    elementSharingInserted: number;
+    thirdpartyInserted: number;
+  };
 }
 
 @Component({
@@ -70,6 +97,38 @@ interface ImportResult {
           <p class="dn-warn" role="status">{{ 'param.entities.import.multiCompany' | t }}</p>
         }
 
+        @if (p.related; as rel) {
+          <section class="dn-related">
+            <h3>{{ 'param.entities.import.related' | t }}</h3>
+            <p class="dn-hint">{{ 'param.entities.import.related.hint' | t }}</p>
+            <ul>
+              <li>
+                {{ 'param.entities.import.related.sharing' | t }}:
+                {{ rel.elementSharing.source }} → {{ rel.elementSharing.dest }}
+                @if (!rel.elementSharing.available) {
+                  ({{ 'param.entities.import.related.unavailable' | t }})
+                }
+              </li>
+              <li>
+                {{ 'param.entities.import.related.thirdparty' | t }}:
+                {{ rel.thirdparty.source }} → {{ rel.thirdparty.dest }}
+                @if (!rel.thirdparty.available) {
+                  ({{ 'param.entities.import.related.unavailable' | t }})
+                }
+              </li>
+            </ul>
+            <button
+              mat-stroked-button
+              type="button"
+              (click)="syncRelatedOnly()"
+              [disabled]="busy() || !canSyncRelated()"
+            >
+              <mat-icon>share</mat-icon>
+              {{ 'param.entities.import.related.sync' | t }}
+            </button>
+          </section>
+        }
+
         <div class="dn-toolbar">
           <mat-slide-toggle [(ngModel)]="updateExisting">
             {{ 'param.entities.import.updateExisting' | t }}
@@ -106,13 +165,25 @@ interface ImportResult {
                 @if (item.description) {
                   <div class="dn-desc">{{ item.description }}</div>
                 }
+                <div class="dn-meta">
+                  <span>rang={{ item.rang }}</span>
+                  <span>visible={{ item.visible }}</span>
+                  @if (item.url) {
+                    <span>url={{ item.url }}</span>
+                  }
+                  @if (item.hasOptions) {
+                    <span>{{ 'param.entities.import.hasOptions' | t }}</span>
+                  }
+                </div>
                 <span class="dn-badge" [attr.data-status]="item.status">{{ statusLabel(item.status) }}</span>
                 @if (item.status === 'update' && item.dest) {
                   <div class="dn-diff">
                     {{ 'param.entities.import.currentDest' | t }}: {{ item.dest.label }}
-                    @if (item.dest.description) {
-                      — {{ item.dest.description }}
+                    (rang={{ item.dest.rang }}, visible={{ item.dest.visible }}
+                    @if (item.dest.url) {
+                      , url={{ item.dest.url }}
                     }
+                    )
                   </div>
                 }
               </div>
@@ -139,6 +210,20 @@ interface ImportResult {
       border-radius: 8px;
       background: var(--mat-sys-tertiary-container);
       color: var(--mat-sys-on-tertiary-container);
+    }
+    .dn-related {
+      margin: 16px 0;
+      padding: 12px;
+      border-radius: 12px;
+      border: 1px solid color-mix(in srgb, var(--mat-sys-outline) 40%, transparent);
+      h3 {
+        margin: 0 0 4px;
+        font: var(--mat-sys-title-medium);
+      }
+      ul {
+        margin: 8px 0 12px;
+        padding-left: 1.2rem;
+      }
     }
     .dn-toolbar {
       display: flex;
@@ -176,9 +261,15 @@ interface ImportResult {
       gap: 4px;
     }
     .dn-desc,
-    .dn-diff {
+    .dn-diff,
+    .dn-meta {
       color: var(--mat-sys-on-surface-variant);
       font: var(--mat-sys-body-small);
+    }
+    .dn-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
     }
     .dn-badge {
       display: inline-block;
@@ -219,6 +310,16 @@ export class ParamEntityImportComponent {
 
   isSelectable(item: ImportItem): boolean {
     return item.status === 'new' || item.status === 'update';
+  }
+
+  canSyncRelated(): boolean {
+    const rel = this.preview()?.related;
+    if (!rel) {
+      return false;
+    }
+    const sharePending = rel.elementSharing.available && rel.elementSharing.source > rel.elementSharing.dest;
+    const tpPending = rel.thirdparty.available && rel.thirdparty.source > rel.thirdparty.dest;
+    return sharePending || tpPending || rel.elementSharing.available || rel.thirdparty.available;
   }
 
   statusLabel(status: string): string {
@@ -278,6 +379,10 @@ export class ParamEntityImportComponent {
     }
   }
 
+  async syncRelatedOnly(): Promise<void> {
+    await this.executeImport([]);
+  }
+
   async runImport(): Promise<void> {
     const ids = Object.entries(this.selected())
       .filter(([, v]) => v)
@@ -285,6 +390,10 @@ export class ParamEntityImportComponent {
     if (!ids.length) {
       return;
     }
+    await this.executeImport(ids);
+  }
+
+  private async executeImport(ids: number[]): Promise<void> {
     this.busy.set(true);
     try {
       const env = await this.gateway.call<ImportResult>({
@@ -296,14 +405,18 @@ export class ParamEntityImportComponent {
         return;
       }
       const r = env.data;
+      const relatedShare = r.related?.elementSharingInserted ?? 0;
+      const relatedTp = r.related?.thirdpartyInserted ?? 0;
       this.snack.open(
-        this.i18n.t('param.entities.import.done', {
+        this.i18n.t('param.entities.import.doneFull', {
           inserted: String(r.inserted),
           updated: String(r.updated),
           skipped: String(r.skipped),
+          sharing: String(relatedShare),
+          thirdparty: String(relatedTp),
         }),
         undefined,
-        { duration: 5000 },
+        { duration: 6000 },
       );
       await this.gateway.whoami();
       await this.reload();

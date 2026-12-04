@@ -47,6 +47,7 @@ Settings → Users / Groups (`#/users`, `#/groups`). Rights remain Dolibarr’s.
 ## Multi-company
 
 - **Without MultiCompany**: `llx_dolinova_entity`, subsidiaries by super-admin, strict `entity = session`.
+- **Migrating from MultiCompany**: Settings → Import entities copies `llx_entity` (metadata + `options`) and archives sharing maps (`element_sharing`, `entity_thirdparty`) into `llx_dolinova_*` tables for a future native activation; runtime stays isolated while MC is enabled.
 - **With MultiCompany**: switch via `$mc`; DoliNova never writes `llx_entity`.
 - Company switch blocked if outbox is non-empty; app reloads after switch.
 

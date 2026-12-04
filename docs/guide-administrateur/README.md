@@ -48,6 +48,7 @@ Les droits DoliNova et métier restent ceux de Dolibarr.
 ## Multi-société
 
 - **Sans MultiCompany** : registre `llx_dolinova_entity`, création de filiales par super-admin, isolation stricte `entity = session`.
+- **Migration depuis MultiCompany** : Paramétrage → Import entités copie `llx_entity` (métadonnées + `options`) et archive les partages (`element_sharing`, `entity_thirdparty`) dans des tables `llx_dolinova_*` pour une activation future ; le runtime reste isolé tant que MC est actif.
 - **Avec MultiCompany** : bascule via `$mc` ; DoliNova ne crée pas d’entités dans `llx_entity`.
 - Changement de société interdit si outbox non vide ; rechargement de l’app après switch.
 

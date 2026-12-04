@@ -61,7 +61,10 @@ export interface EntityInfo {
   id: number;
   label: string;
   description?: string;
+  url?: string;
   active?: boolean;
+  visible?: number;
+  rang?: number;
   isCurrent?: boolean;
 }
 
